@@ -1,0 +1,11 @@
+@extends('layouts.app')
+@section('title', 'Login admin')
+@section('content')
+<section class="mx-auto max-w-5xl px-5 py-12 sm:px-8 sm:py-20"><div class="grid overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-xl shadow-slate-900/5 md:grid-cols-2"><div class="bg-[#101820] p-8 text-white sm:p-12"><p class="text-sm font-bold uppercase tracking-[.16em] text-[#8bd682]">Area terbatas</p><h1 class="mt-8 text-4xl font-extrabold leading-tight">Kelola data<br>hasil TKA.</h1><p class="mt-5 leading-7 text-white/70">Cari peserta, siapkan file sumber, dan ekspor data untuk kebutuhan verifikasi sekolah.</p><div class="mt-12 rounded-2xl border border-white/15 bg-white/5 p-4 text-sm leading-6 text-white/75">Akses administrator dicatat melalui session dan dibatasi percobaannya.</div></div>
+<div class="p-8 sm:p-12"><h2 class="text-2xl font-extrabold">Login administrator</h2><p class="mt-2 text-sm text-slate-500">Gunakan kredensial yang disetel pada environment server.</p><form method="POST" action="{{ route('admin.login.store') }}" class="mt-8 space-y-5">@csrf
+    @if($errors->any())<div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{{ $errors->first() }}</div>@endif
+    <div><label for="email" class="mb-2 block text-sm font-bold">Email admin</label><input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="username" required class="h-14 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-[#00880d] focus:ring-2 focus:ring-[#00880d]/20"></div>
+    <div><label for="password" class="mb-2 block text-sm font-bold">Kata sandi</label><input id="password" name="password" type="password" autocomplete="current-password" required class="h-14 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-[#00880d] focus:ring-2 focus:ring-[#00880d]/20"></div>
+    <button class="h-14 w-full rounded-full bg-[#00880d] font-bold text-white hover:bg-[#087719] focus-visible:outline-2 focus-visible:outline-offset-2">Masuk ke panel</button>
+</form><a href="{{ route('home') }}" class="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-slate-600 hover:text-[#00880d]">← Kembali ke portal siswa</a></div></div></section>
+@endsection
