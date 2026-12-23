@@ -25,7 +25,7 @@ Dokumen acuan produk dan desain tersedia di [`panduan/prd.md`](panduan/prd.md) d
 - Login admin melalui `/admin/login` dengan kredensial dari environment.
 - Pencarian siswa berdasarkan nama, NISN, atau nomor peserta.
 - Halaman detail siswa menampilkan seluruh nilai dan predikat.
-- Ekspor CSV dan PDF untuk siswa terpilih, hasil pencarian, atau seluruh siswa. PDF menggunakan format portofolio/CV A4 portrait, satu siswa satu halaman, dengan identitas sekolah, kartu ringkasan capaian, nilai per mata uji, predikat, dan catatan sumber data. Ekspor seluruh peserta memerlukan waktu lebih lama karena menghasilkan satu halaman untuk setiap siswa.
+- Ekspor CSV dan PDF untuk siswa terpilih, hasil pencarian, atau seluruh siswa. Saat ekspor berjalan, halaman menampilkan overlay buram dengan indikator progres sampai berkas selesai diunduh. PDF menggunakan format portofolio/CV A4 portrait, satu siswa satu halaman, dengan identitas sekolah, kartu ringkasan capaian, nilai per mata uji, predikat, dan catatan sumber data. Ekspor seluruh peserta memerlukan waktu lebih lama karena menghasilkan satu halaman untuk setiap siswa.
 - Unggah PDF DKHTKA ke storage privat sebagai staging. Berkas belum diparsing otomatis dan tidak mengubah data siswa.
 
 ## Teknologi

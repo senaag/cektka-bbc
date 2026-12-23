@@ -91,6 +91,16 @@ class AdminPortalTest extends TestCase
         $this->assertSame(1, substr_count($html, 'style="page-break-after: always;"'));
     }
 
+    public function test_admin_export_controls_include_progress_overlay(): void
+    {
+        $this->withSession(['is_admin' => true])->get('/admin')
+            ->assertOk()
+            ->assertSee('id="export-overlay"', false)
+            ->assertSee('data-export="csv"', false)
+            ->assertSee('data-export="pdf"', false)
+            ->assertSee('backdrop-blur-sm', false);
+    }
+
     public function test_admin_pdf_upload_is_stored_on_private_disk_only(): void
     {
         Storage::fake('local');
