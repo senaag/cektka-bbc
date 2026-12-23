@@ -1,59 +1,230 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Portal Hasil TKA 2026 — SMK Budi Bakti Ciwidey
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi web Laravel untuk menampilkan hasil Tes Kemampuan Akademik (TKA) peserta didik berdasarkan data DKHTKA sekolah. Siswa dapat memeriksa nilai melalui NISN dan tanggal lahir, mengunduh PDF individual, dan pengunjung dapat melihat rekapitulasi sekolah tanpa login. Administrator memiliki panel terpisah untuk pencarian siswa, ekspor CSV, dan staging dokumen sumber.
 
-## About Laravel
+Dokumen acuan produk dan desain tersedia di [`panduan/prd.md`](panduan/prd.md) dan [`panduan/design.md`](panduan/design.md).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Fitur
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+### Portal siswa
+- Beranda dengan form pencarian NISN 10 digit dan tanggal lahir.
+- Verifikasi dilakukan di server melalui `POST /hasil/cari`; identitas tidak dikirim melalui URL.
+- Hasil pribadi menampilkan nilai per mata uji, predikat sumber, penanda Istimewa, dan tautan unduh PDF.
+- PDF individual berukuran A4 dibuat dari database dan hanya dapat diakses melalui session hasil yang terverifikasi.
+- Nilai kosong atau tanda `-` ditampilkan sebagai **Tidak tersedia**, bukan nol.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Rekapitulasi publik (`/rekapitulasi`)
+- Sepuluh siswa dengan jumlah predikat Istimewa terbanyak.
+- Sepuluh siswa dengan rata-rata nilai tertinggi.
+- Lima mata pelajaran dengan rata-rata tertinggi.
+- Lima nilai tertinggi untuk masing-masing mata uji wajib: Bahasa Indonesia, Bahasa Inggris, dan Matematika.
+- Peringkat seri menggunakan *competition rank*.
+- Tidak menampilkan NISN, tanggal lahir, tempat lahir, atau nomor peserta.
 
-## Learning Laravel
+### Panel admin
+- Login admin melalui `/admin/login` dengan kredensial dari environment.
+- Pencarian siswa berdasarkan nama, NISN, atau nomor peserta.
+- Halaman detail siswa menampilkan seluruh nilai dan predikat.
+- Ekspor CSV dan PDF untuk siswa terpilih, hasil pencarian, atau seluruh siswa. PDF menggunakan format portofolio/CV A4 portrait, satu siswa satu halaman, dengan identitas sekolah, kartu ringkasan capaian, nilai per mata uji, predikat, dan catatan sumber data. Ekspor seluruh peserta memerlukan waktu lebih lama karena menghasilkan satu halaman untuk setiap siswa.
+- Unggah PDF DKHTKA ke storage privat sebagai staging. Berkas belum diparsing otomatis dan tidak mengubah data siswa.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Teknologi
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- PHP 8.2+ dan Laravel 12
+- MySQL/MariaDB
+- Tailwind CSS 4 dan Vite 7
+- `barryvdh/laravel-dompdf` untuk PDF
+- PHPUnit untuk pengujian
 
-## Laravel Sponsors
+## Kebutuhan Sistem
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+- PHP 8.2 atau lebih baru dengan ekstensi yang dibutuhkan Laravel
+- Composer
+- Node.js dan npm
+- MySQL atau MariaDB
+- Ekstensi PHP `mbstring`, `pdo_mysql`, `dom`, `xml`, dan `fileinfo`
 
-### Premium Partners
+## Instalasi
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+1. Install dependency PHP dan frontend:
 
-## Contributing
+   ```bash
+   composer install
+   npm install
+   ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+2. Salin konfigurasi environment:
 
-## Code of Conduct
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+3. Sesuaikan koneksi database dan identitas sekolah di `.env`, lalu jalankan migrasi:
 
-## Security Vulnerabilities
+   ```bash
+   php artisan migrate
+   ```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+4. Build aset frontend:
 
-## License
+   ```bash
+   npm run build
+   ```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+5. Import data DKHTKA dari CSV yang sudah diverifikasi:
+
+   ```bash
+   php artisan tka:import-official-csv
+   ```
+
+   Secara default command membaca `panduan/DKHTKA_2026_SMK_BUDI_BAKTI_CIWIDEY.csv`. Letak file lain dapat diberikan sebagai argumen:
+
+   ```bash
+   php artisan tka:import-official-csv /path/ke/DKHTKA.csv
+   ```
+
+6. Jalankan server pengembangan:
+
+   ```bash
+   php artisan serve
+   ```
+
+   Aplikasi tersedia di `http://127.0.0.1:8000`.
+
+## Konfigurasi `.env`
+
+Contoh konfigurasi sekolah:
+
+```dotenv
+SCHOOL_NAME="SMK Budi Bakti Ciwidey"
+SCHOOL_NPSN="20227934"
+SCHOOL_LEVEL="SMK"
+TKA_YEAR=2026
+
+ADMIN_EMAIL=admin@sekolah.sch.id
+ADMIN_PASSWORD=ganti-dengan-sandi-kuat
+```
+
+| Variabel | Keterangan |
+|---|---|
+| `SCHOOL_NAME` | Nama sekolah yang tampil di halaman dan PDF |
+| `SCHOOL_NPSN` | NPSN sekolah |
+| `SCHOOL_LEVEL` | Wajib salah satu dari `SD`, `SMP`, `SMA`, atau `SMK`; nilai lain menggagalkan boot aplikasi |
+| `TKA_YEAR` | Tahun pelaksanaan TKA |
+| `ADMIN_EMAIL` | Email login administrator |
+| `ADMIN_PASSWORD` | Kata sandi login administrator; kosongkan atau gunakan nilai kuat di production |
+
+Konfigurasi sekolah dibaca melalui `config('school.*')`, bukan pemanggilan `env()` langsung dari controller atau view.
+
+## Data dan Aturan Perhitungan
+
+Dataset awal berisi **458 peserta** dan **2.290 record nilai** (lima slot per peserta). Importer memeriksa:
+
+- Header CSV DKHTKA dan jumlah tepat 458 baris.
+- Nomor urut berurutan, NISN 10 digit, dan tidak ada NISN/nomor peserta duplikat.
+- Tanggal lahir berformat `YYYY-MM-DD`.
+- Lima pasangan nilai dan predikat per peserta.
+- Nilai `-` dan predikat `-` diubah menjadi `NULL`.
+
+Nilai dan predikat sumber dipertahankan. Penanda **Istimewa** dihitung aplikasi untuk skor `>= 725.00`. Rata-rata adalah statistik hitungan aplikasi, bukan skor total resmi TKA.
+
+Command impor resmi akan mengganti nilai peserta dengan NISN yang sama dan menghapus record demo lokal (`DEMO-0001`) bila masih ada. Data dummy dapat dibuat ulang dengan:
+
+```bash
+php artisan tka:demo-seed
+```
+
+## Route Utama
+
+| Method | Path | Keterangan |
+|---|---|---|
+| `GET` | `/` | Beranda dan form pencarian |
+| `POST` | `/hasil/cari` | Verifikasi NISN + tanggal lahir |
+| `GET` | `/hasil-saya` | Hasil siswa, dilindungi session |
+| `GET` | `/hasil-saya/pdf` | Unduh PDF hasil siswa |
+| `DELETE` | `/hasil-saya` | Tutup hasil siswa |
+| `GET` | `/rekapitulasi` | Rekapitulasi publik |
+| `GET` | `/admin/login` | Form login admin |
+| `POST` | `/admin/login` | Proses login admin |
+| `GET` | `/admin` | Panel admin, dilindungi session admin |
+| `GET` | `/admin/students/{student}` | Detail nilai siswa |
+| `POST` | `/admin/pdf` | Unggah PDF ke staging privat |
+| `GET` | `/admin/export` | Ekspor CSV |
+| `GET` | `/admin/export/pdf` | Ekspor laporan PDF formal |
+| `POST` | `/admin/logout` | Keluar dari panel admin |
+
+## Pengujian dan Pemeriksaan
+
+```bash
+php artisan test
+php artisan view:cache
+npm run build
+```
+
+Tes mencakup lookup siswa, proteksi session, header `Cache-Control`, PDF route, rekap dan peringkat seri, topik nilai tertinggi, login admin, ekspor CSV/PDF, proteksi CSV injection, dan unggah PDF privat.
+
+## Struktur Penting
+
+```text
+app/
+  Console/Commands/
+    ImportOfficialTkaCsv.php
+    ImportTkaCsv.php
+    SeedTkaDemo.php
+  Http/Controllers/
+    HomeController.php
+    ResultLookupController.php
+    RecapController.php
+    AdminAuthController.php
+    AdminDashboardController.php
+  Http/Middleware/
+    RequireAdmin.php
+    RequireVerifiedStudent.php
+  Models/
+    Student.php
+    Subject.php
+    StudentScore.php
+config/
+  school.php
+resources/views/
+  layouts/app.blade.php
+  home.blade.php
+  results/show.blade.php
+  recap/index.blade.php
+  admin/login.blade.php
+  admin/dashboard.blade.php
+  admin/students/show.blade.php
+  admin/pdf/students.blade.php
+  pdf/student-result.blade.php
+database/migrations/
+  2026_12_23_000001_create_tka_tables.php
+routes/web.php
+```
+
+## Keamanan dan Privasi
+
+- Pencarian siswa menggunakan `POST`, CSRF aktif, validasi server, dan rate limit per IP.
+- Pesan gagal lookup dibuat generik agar tidak membocorkan keberadaan NISN.
+- Session hasil siswa disimpan di server; halaman hasil dan PDF memakai `Cache-Control: no-store, private`.
+- Halaman admin dilindungi middleware `admin.auth` dan memakai `Cache-Control: no-store, private`.
+- Endpoint PDF tidak menerima ID siswa dari URL.
+- PDF unggahan admin disimpan di disk privat, bukan `public/`.
+- Ekspor CSV menetralkan sel yang berpotensi menjadi formula spreadsheet dan hanya tersedia untuk admin.
+- Jangan menulis NISN atau tanggal lahir ke log aplikasi.
+
+### Checklist production
+
+- Set `APP_ENV=production` dan `APP_DEBUG=false`.
+- Gunakan HTTPS dan aktifkan cookie session `secure`.
+- Ganti `ADMIN_EMAIL` dan `ADMIN_PASSWORD` dengan kredensial kuat.
+- Jangan membagikan file `.env` atau CSV ekspor yang berisi data pribadi.
+- Pastikan publikasi nama siswa pada rekap telah mendapat persetujuan sekolah.
+- Batasi akses file backup database dan gunakan backup terenkripsi.
+
+## Dokumen Sumber
+
+- DKHTKA SMK Tahun 2026, SMK Budi Bakti Ciwidey, NPSN `20227934`.
+- CSV terverifikasi: `panduan/DKHTKA_2026_SMK_BUDI_BAKTI_CIWIDEY.csv`.
+- PRD: `panduan/prd.md`.
+- Desain: `panduan/design.md`.

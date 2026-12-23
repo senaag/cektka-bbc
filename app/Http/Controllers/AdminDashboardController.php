@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Student;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -42,21 +43,9 @@ class AdminDashboardController extends Controller
 
     public function export(Request $request)
     {
-        $validated = $request->validate([
-            'ids' => ['sometimes', 'array', 'min:1'],
-            'ids.*' => ['integer', 'exists:students,id'],
-            'q' => ['nullable', 'string', 'max:100'],
-            'all' => ['sometimes', 'boolean'],
-        ]);
-        $query = Student::query()->with(['scores.subject'])->orderBy('students.id');
-        if (! empty($validated['ids'])) {
-            $query->whereIn('id', $validated['ids']);
-        } elseif (($validated['q'] ?? '') !== '') {
-            $term = trim($validated['q']);
-            $query->where(fn ($builder) => $builder->where('name', 'like', '%'.$term.'%')->orWhere('nisn', 'like', '%'.$term.'%')->orWhere('participant_number', 'like', '%'.$term.'%'));
-        } elseif (! ($validated['all'] ?? false)) {
-            return redirect()->route('admin.dashboard', $request->only('q'))
-                ->withErrors(['export' => 'Pilih minimal satu siswa terlebih dahulu.']);
+        [$query, $redirect] = $this->buildExportQuery($request);
+        if ($redirect) {
+            return $redirect;
         }
 
         $filename = 'rekap-tka-'.config('school.tka_year').'-'.now()->format('Ymd-His').'.csv';
@@ -74,6 +63,60 @@ class AdminDashboardController extends Controller
             }
             fclose($output);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+    }
+
+    public function exportPdf(Request $request)
+    {
+        [$query, $redirect] = $this->buildExportQuery($request);
+        if ($redirect) {
+            return $redirect;
+        }
+
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(120);
+        }
+        @ini_set('memory_limit', '512M');
+
+        $students = $query->with(['scores.subject'])->get();
+        $scope = $this->exportScope($request);
+        $pdf = Pdf::loadView('admin.pdf.students', compact('students', 'scope'))->setPaper('a4', 'portrait');
+
+        return $pdf->download('laporan-tka-'.config('school.tka_year').'-'.now()->format('Ymd-His').'.pdf')
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function buildExportQuery(Request $request): array
+    {
+        $validated = $request->validate([
+            'ids' => ['sometimes', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:students,id'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'all' => ['sometimes', 'boolean'],
+        ]);
+        $query = Student::query()->orderBy('students.name')->orderBy('students.id');
+
+        if (! empty($validated['ids'])) {
+            $query->whereIn('id', $validated['ids']);
+        } elseif (($validated['q'] ?? '') !== '') {
+            $term = trim($validated['q']);
+            $query->where(fn ($builder) => $builder->where('name', 'like', '%'.$term.'%')->orWhere('nisn', 'like', '%'.$term.'%')->orWhere('participant_number', 'like', '%'.$term.'%'));
+        } elseif (! ($validated['all'] ?? false)) {
+            return [null, redirect()->route('admin.dashboard', $request->only('q'))
+                ->withErrors(['export' => 'Pilih minimal satu siswa terlebih dahulu.'])];
+        }
+
+        return [$query, null];
+    }
+
+    private function exportScope(Request $request): string
+    {
+        if ($request->filled('ids')) {
+            return 'Siswa terpilih ('.count((array) $request->input('ids')).' siswa)';
+        }
+
+        $term = trim((string) $request->query('q', ''));
+
+        return $term !== '' ? 'Hasil pencarian: '.$term : 'Seluruh peserta';
     }
 
     private function csvSafe(mixed $value): mixed
