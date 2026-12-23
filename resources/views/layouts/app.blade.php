@@ -3,10 +3,10 @@
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}"><title>@yield('title', 'Portal Hasil TKA') · {{ config('school.name') }}</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css'])
 </head>
 <body class="min-h-screen bg-[#f5f7f4] text-[#101820] antialiased">
-@if(app()->environment('local'))<div class="bg-amber-100 px-4 py-2 text-center text-xs font-bold text-amber-950">MODE LOKAL · Data demo yang tersedia bersifat fiktif, bukan hasil resmi siswa.</div>@endif
+@if(app()->environment('local'))<div class="bg-amber-100 px-4 py-2 text-center text-xs font-bold text-amber-950">MODE LOKAL · Pastikan data sudah diverifikasi sebelum publikasi.</div>@endif
 <header class="border-b border-[#dce4dc] bg-white"><div class="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
     <a href="{{ route('home') }}" class="flex items-center gap-3" aria-label="Beranda {{ config('school.name') }}"><span class="grid size-11 place-items-center rounded-2xl bg-[#00880d] text-lg font-extrabold text-white">BB</span><span><strong class="block text-sm font-extrabold tracking-wide">{{ config('school.name') }}</strong><span class="text-xs text-slate-500">Portal Hasil TKA {{ config('school.tka_year') }}</span></span></a>
     <a href="{{ route('recap.index') }}" class="rounded-full px-4 py-3 text-sm font-semibold text-[#101820] hover:bg-[#f1f4f0] focus-visible:outline-2 focus-visible:outline-offset-2">Rekap sekolah</a>

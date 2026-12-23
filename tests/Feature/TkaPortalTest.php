@@ -37,4 +37,46 @@ class TkaPortalTest extends TestCase
         $this->withoutVite()->get('/rekapitulasi')->assertOk()->assertSee('Rata-rata hitung aplikasi');
         $this->get('/hasil-saya/pdf')->assertForbidden();
     }
+
+    public function test_recap_uses_competition_ranks_and_omits_students_without_istimewa(): void
+    {
+        $this->studentWithScores('Tied A', 2);
+        $this->studentWithScores('Tied B', 2);
+        $this->studentWithScores('Tied C', 2);
+        $this->studentWithScores('One Special', 1);
+        $this->studentWithScores('No Special', 0);
+
+        $response = $this->withoutVite()->get('/rekapitulasi')->assertOk();
+        $leaders = $response->viewData('leaders');
+        $averages = $response->viewData('averages');
+
+        $this->assertSame([1, 1, 1, 4], $leaders->pluck('rank')->all());
+        $this->assertNotContains('No Special', $leaders->pluck('name')->all());
+        $this->assertSame([1, 1, 1, 4, 5], $averages->pluck('rank')->all());
+    }
+
+    private int $nisnCounter = 0;
+
+    private function studentWithScores(string $name, int $specialCount): Student
+    {
+        $student = Student::create([
+            'nisn' => str_pad((string) (++$this->nisnCounter), 10, '0', STR_PAD_LEFT),
+            'name' => $name,
+            'birth_date' => '2008-01-02',
+        ]);
+        $subject = Subject::firstOrCreate(['name' => 'Matematika'], ['is_required' => true]);
+
+        for ($slot = 1; $slot <= 5; $slot++) {
+            StudentScore::create([
+                'student_id' => $student->id,
+                'subject_id' => $subject->id,
+                'score' => $slot <= $specialCount ? '800.00' : '500.00',
+                'source_category' => $slot <= $specialCount ? 'Istimewa' : 'Memadai',
+                'is_required' => $slot <= 3,
+                'source_order' => $slot,
+            ]);
+        }
+
+        return $student;
+    }
 }

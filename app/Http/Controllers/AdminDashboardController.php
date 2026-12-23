@@ -55,7 +55,8 @@ class AdminDashboardController extends Controller
             $term = trim($validated['q']);
             $query->where(fn ($builder) => $builder->where('name', 'like', '%'.$term.'%')->orWhere('nisn', 'like', '%'.$term.'%')->orWhere('participant_number', 'like', '%'.$term.'%'));
         } elseif (! ($validated['all'] ?? false)) {
-            abort(422, 'Pilih siswa, lakukan pencarian, atau nyatakan ekspor semua siswa.');
+            return redirect()->route('admin.dashboard', $request->only('q'))
+                ->withErrors(['export' => 'Pilih minimal satu siswa terlebih dahulu.']);
         }
 
         $filename = 'rekap-tka-'.config('school.tka_year').'-'.now()->format('Ymd-His').'.csv';
@@ -65,13 +66,22 @@ class AdminDashboardController extends Controller
             fputcsv($output, ['NISN', 'Nomor Peserta', 'Nama', 'Tempat Lahir', 'Tanggal Lahir', 'Mata Uji', 'Jenis', 'Nilai', 'Predikat Sumber', 'Flag Istimewa']);
             foreach ($query->with(['scores.subject'])->get() as $student) {
                 if ($student->scores->isEmpty()) {
-                    fputcsv($output, [$student->nisn, $student->participant_number, $student->name, $student->birth_place, $student->birth_date?->format('Y-m-d'), '', '', '', '', '']);
+                    fputcsv($output, array_map(fn ($value) => $this->csvSafe($value), [$student->nisn, $student->participant_number, $student->name, $student->birth_place, $student->birth_date?->format('Y-m-d'), '', '', '', '', '']));
                 }
                 foreach ($student->scores->sortBy('source_order') as $score) {
-                    fputcsv($output, [$student->nisn, $student->participant_number, $student->name, $student->birth_place, $student->birth_date?->format('Y-m-d'), $score->subject->name, $score->is_required ? 'Wajib' : 'Pilihan', $score->score, $score->source_category, $score->isIstimewa() ? 'Ya' : 'Tidak']);
+                    fputcsv($output, array_map(fn ($value) => $this->csvSafe($value), [$student->nisn, $student->participant_number, $student->name, $student->birth_place, $student->birth_date?->format('Y-m-d'), $score->subject->name, $score->is_required ? 'Wajib' : 'Pilihan', $score->score, $score->source_category, $score->isIstimewa() ? 'Ya' : 'Tidak']));
                 }
             }
             fclose($output);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+    }
+
+    private function csvSafe(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        return preg_match('/^[\s]*[=+\-@\t\r]/', $value) ? "'".$value : $value;
     }
 }

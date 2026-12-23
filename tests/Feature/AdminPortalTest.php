@@ -23,7 +23,16 @@ class AdminPortalTest extends TestCase
         $this->get('/admin')->assertForbidden();
         $this->post('/admin/login', ['email' => 'admin@example.test', 'password' => 'demo-secret'])
             ->assertRedirect('/admin')->assertSessionHas('is_admin', true);
-        $this->get('/admin')->assertOk()->assertSee('Panel pengelolaan');
+        $this->get('/admin')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('Panel pengelolaan');
+    }
+
+    public function test_admin_can_logout_and_empty_export_is_rejected_with_a_message(): void
+    {
+        $this->withSession(['is_admin' => true])->post('/admin/logout')
+            ->assertRedirect(route('admin.login'))->assertSessionMissing('is_admin');
+
+        $this->withSession(['is_admin' => true])->get('/admin/export')
+            ->assertRedirect('/admin')->assertSessionHasErrors('export');
     }
 
     public function test_admin_can_search_students_and_export_selected_csv(): void
@@ -34,6 +43,14 @@ class AdminPortalTest extends TestCase
         $response = $this->withSession(['is_admin' => true])->get('/admin/export?ids[]='.$student->id);
         $response->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
         $this->assertStringContainsString('Demo Admin Student', $response->streamedContent());
+    }
+
+    public function test_csv_export_neutralizes_spreadsheet_formulas(): void
+    {
+        $student = Student::create(['nisn' => '0011223345', 'name' => '=CMD()', 'birth_date' => '2008-01-02']);
+        $response = $this->withSession(['is_admin' => true])->get('/admin/export?ids[]='.$student->id);
+        $response->assertOk();
+        $this->assertStringContainsString("'=CMD()", $response->streamedContent());
     }
 
     public function test_admin_pdf_upload_is_stored_on_private_disk_only(): void

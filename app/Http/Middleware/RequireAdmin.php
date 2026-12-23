@@ -12,6 +12,9 @@ class RequireAdmin
     {
         abort_unless((bool) $request->session()->get('is_admin', false), 403);
 
-        return $next($request);
+        $response = $next($request);
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
     }
 }

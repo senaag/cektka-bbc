@@ -51,6 +51,7 @@ class ResultLookupController extends Controller
     public function leave(Request $request): RedirectResponse
     {
         $request->session()->forget('verified_student_id');
+        $request->session()->regenerate();
         $request->session()->regenerateToken();
 
         return redirect()->route('home');
