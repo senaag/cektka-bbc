@@ -57,6 +57,48 @@ class TkaPortalTest extends TestCase
 
     private int $nisnCounter = 0;
 
+    public function test_recap_shows_top_subject_averages_and_top_scores_for_required_subjects(): void
+    {
+        $studentA = Student::create(['nisn' => '0011223301', 'name' => 'Student A', 'birth_date' => '2008-01-02']);
+        $studentB = Student::create(['nisn' => '0011223302', 'name' => 'Student B', 'birth_date' => '2008-01-02']);
+        $subjects = collect(['Bahasa Indonesia', 'Bahasa Inggris', 'Matematika', 'Fisika', 'Kimia', 'Biologi'])
+            ->mapWithKeys(fn ($name) => [$name => Subject::create(['name' => $name, 'is_required' => in_array($name, ['Bahasa Indonesia', 'Bahasa Inggris', 'Matematika'], true)])]);
+        $slots = [$studentA->id => 0, $studentB->id => 0];
+        $addScore = function (Student $student, string $subjectName, string $score) use ($subjects, &$slots): void {
+            StudentScore::create([
+                'student_id' => $student->id,
+                'subject_id' => $subjects[$subjectName]->id,
+                'score' => $score,
+                'source_category' => (float) $score >= 725 ? 'Istimewa' : 'Memadai',
+                'is_required' => $subjects[$subjectName]->is_required,
+                'source_order' => ++$slots[$student->id],
+            ]);
+        };
+
+        $addScore($studentA, 'Bahasa Indonesia', '800.00');
+        $addScore($studentA, 'Bahasa Inggris', '600.00');
+        $addScore($studentA, 'Matematika', '900.00');
+        $addScore($studentA, 'Fisika', '850.00');
+        $addScore($studentA, 'Biologi', '500.00');
+        $addScore($studentB, 'Bahasa Indonesia', '700.00');
+        $addScore($studentB, 'Bahasa Inggris', '800.00');
+        $addScore($studentB, 'Matematika', '500.00');
+        $addScore($studentB, 'Kimia', '830.00');
+
+        $response = $this->withoutVite()->get('/rekapitulasi')->assertOk();
+        $subjectAverages = $response->viewData('subjectAverages');
+        $topScores = $response->viewData('topScores');
+
+        $this->assertSame(
+            ['Fisika', 'Kimia', 'Bahasa Indonesia', 'Bahasa Inggris', 'Matematika'],
+            $subjectAverages->pluck('name')->all()
+        );
+        $this->assertSame(['Student A', 'Student B'], $topScores['Bahasa Indonesia']->pluck('name')->all());
+        $this->assertSame(['Student B', 'Student A'], $topScores['Bahasa Inggris']->pluck('name')->all());
+        $this->assertSame(['Student A', 'Student B'], $topScores['Matematika']->pluck('name')->all());
+        $this->assertStringNotContainsString('0011223301', $response->getContent());
+    }
+
     private function studentWithScores(string $name, int $specialCount): Student
     {
         $student = Student::create([

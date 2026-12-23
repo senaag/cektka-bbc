@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Student;
+use App\Models\StudentScore;
+use App\Models\Subject;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
@@ -24,7 +26,42 @@ class RecapController extends Controller
         $this->assignCompetitionRanks($leaders, fn ($student) => (int) $student->special_count);
         $this->assignCompetitionRanks($averages, fn ($student) => number_format((float) $student->score_average, 2, '.', ''));
 
-        return view('recap.index', compact('leaders', 'averages'));
+        $subjectAverages = Subject::query()
+            ->select('subjects.id', 'subjects.name')
+            ->selectRaw('AVG(student_scores.score) AS average_score, COUNT(student_scores.score) AS score_count')
+            ->join('student_scores', 'subjects.id', '=', 'student_scores.subject_id')
+            ->whereNotNull('student_scores.score')
+            ->groupBy('subjects.id', 'subjects.name')
+            ->orderByDesc('average_score')
+            ->orderBy('subjects.name')
+            ->limit(5)
+            ->get();
+
+        $this->assignCompetitionRanks($subjectAverages, fn ($subject) => number_format((float) $subject->average_score, 2, '.', ''));
+
+        $requiredSubjects = Subject::whereIn('name', ['Bahasa Indonesia', 'Bahasa Inggris', 'Matematika'])->pluck('id', 'name');
+        $topScores = [];
+
+        foreach (['Bahasa Indonesia', 'Bahasa Inggris', 'Matematika'] as $subjectName) {
+            if (! isset($requiredSubjects[$subjectName])) {
+                $topScores[$subjectName] = collect();
+                continue;
+            }
+
+            $topScores[$subjectName] = StudentScore::query()
+                ->select('student_scores.score', 'students.name')
+                ->join('students', 'students.id', '=', 'student_scores.student_id')
+                ->where('student_scores.subject_id', $requiredSubjects[$subjectName])
+                ->whereNotNull('student_scores.score')
+                ->orderByDesc('student_scores.score')
+                ->orderBy('students.name')
+                ->limit(5)
+                ->get();
+
+            $this->assignCompetitionRanks($topScores[$subjectName], fn ($score) => number_format((float) $score->score, 2, '.', ''));
+        }
+
+        return view('recap.index', compact('leaders', 'averages', 'subjectAverages', 'topScores'));
     }
 
     private function assignCompetitionRanks(Collection $rows, callable $metric): void
