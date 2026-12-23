@@ -14,16 +14,19 @@ class RecapController extends Controller
     {
         $leaders = Student::query()->select('students.id', 'students.name')
             ->selectRaw('SUM(CASE WHEN student_scores.score >= 725 THEN 1 ELSE 0 END) AS special_count')
+            ->selectRaw('AVG(CASE WHEN student_scores.score >= 725 THEN student_scores.score END) AS special_average')
             ->join('student_scores', 'students.id', '=', 'student_scores.student_id')->groupBy('students.id', 'students.name')
             ->havingRaw('SUM(CASE WHEN student_scores.score >= 725 THEN 1 ELSE 0 END) > 0')
-            ->orderByDesc('special_count')->orderBy('students.name')->limit(10)->get();
+            ->orderByDesc('special_count')->orderByDesc('special_average')->orderBy('students.name')->limit(10)
+            ->with(['specialScores.subject'])
+            ->get();
 
         $averages = Student::query()->select('students.id', 'students.name')
             ->selectRaw('AVG(student_scores.score) AS score_average, COUNT(student_scores.score) AS score_count')
             ->join('student_scores', 'students.id', '=', 'student_scores.student_id')->groupBy('students.id', 'students.name')
             ->havingRaw('COUNT(student_scores.score) > 0')->orderByDesc('score_average')->orderBy('students.name')->limit(10)->get();
 
-        $this->assignCompetitionRanks($leaders, fn ($student) => (int) $student->special_count);
+        $this->assignCompetitionRanks($leaders, fn ($student) => ((int) $student->special_count).'|'.number_format((float) $student->special_average, 2, '.', ''));
         $this->assignCompetitionRanks($averages, fn ($student) => number_format((float) $student->score_average, 2, '.', ''));
 
         $subjectAverages = Subject::query()

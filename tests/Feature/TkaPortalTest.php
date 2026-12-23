@@ -57,6 +57,40 @@ class TkaPortalTest extends TestCase
 
     private int $nisnCounter = 0;
 
+    public function test_special_leaderboard_lists_subjects_and_orders_equal_counts_by_special_average(): void
+    {
+        $alpha = Student::create(['nisn' => '0011223351', 'name' => 'Alpha Student', 'birth_date' => '2008-01-02']);
+        $beta = Student::create(['nisn' => '0011223352', 'name' => 'Beta Student', 'birth_date' => '2008-01-02']);
+        $subjects = [
+            'Bahasa Indonesia' => Subject::create(['name' => 'Bahasa Indonesia', 'is_required' => true]),
+            'Bahasa Inggris' => Subject::create(['name' => 'Bahasa Inggris', 'is_required' => true]),
+            'Matematika' => Subject::create(['name' => 'Matematika', 'is_required' => true]),
+            'Ekonomi' => Subject::create(['name' => 'Ekonomi', 'is_required' => false]),
+        ];
+        $add = function (Student $student, string $subject, string $score, int $order) use ($subjects): void {
+            StudentScore::create([
+                'student_id' => $student->id,
+                'subject_id' => $subjects[$subject]->id,
+                'score' => $score,
+                'source_category' => 'Istimewa',
+                'is_required' => $subjects[$subject]->is_required,
+                'source_order' => $order,
+            ]);
+        };
+        $add($alpha, 'Bahasa Indonesia', '800.00', 1);
+        $add($alpha, 'Matematika', '760.00', 2);
+        $add($beta, 'Bahasa Inggris', '850.00', 1);
+        $add($beta, 'Ekonomi', '800.00', 2);
+
+        $response = $this->withoutVite()->get('/rekapitulasi')->assertOk();
+        $leaders = $response->viewData('leaders');
+
+        $this->assertSame(['Beta Student', 'Alpha Student'], $leaders->pluck('name')->all());
+        $this->assertSame(['Bahasa Inggris', 'Ekonomi'], $leaders[0]->specialScores->pluck('subject.name')->all());
+        $this->assertSame(['Bahasa Indonesia', 'Matematika'], $leaders[1]->specialScores->pluck('subject.name')->all());
+        $response->assertSee('Rata-rata nilai Istimewa')->assertSee('Bahasa Inggris')->assertSee('Matematika');
+    }
+
     public function test_recap_shows_top_subject_averages_and_top_scores_for_required_subjects(): void
     {
         $studentA = Student::create(['nisn' => '0011223301', 'name' => 'Student A', 'birth_date' => '2008-01-02']);
