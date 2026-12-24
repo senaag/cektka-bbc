@@ -66,7 +66,7 @@ class AdminPortalTest extends TestCase
     public function test_admin_can_search_students_and_export_selected_csv(): void
     {
         $student = Student::create(['nisn' => '0011223344', 'name' => 'Demo Admin Student', 'birth_date' => '2008-01-02']);
-        $this->withSession(['is_admin' => true])->get('/admin?q=Demo')->assertOk()->assertSee('Demo Admin Student')->assertSee(route('admin.students.show', $student));
+        $this->withSession(['is_admin' => true])->get('/admin?q=Demo')->assertOk()->assertSee('Demo Admin Student')->assertSee('Ekspor PDF pencarian')->assertSee(route('admin.students.show', $student));
         $this->withSession(['is_admin' => true])->get(route('admin.students.show', $student))
             ->assertOk()->assertSee('Rincian mata uji')->assertSee('Tidak tersedia')
             ->assertSee(route('admin.export.pdf', ['ids' => [$student->id]]), false);
@@ -306,6 +306,22 @@ class AdminPortalTest extends TestCase
         $this->assertDatabaseHas('students', ['id' => $existing->id, 'name' => 'Existing Student', 'participant_number' => 'P-2027-1']);
     }
 
+    public function test_admin_pdf_export_is_limited_to_fifty_students(): void
+    {
+        for ($i = 1; $i <= 51; $i++) {
+            Student::create(['tka_year' => 2026, 'nisn' => str_pad((string) $i, 10, '0', STR_PAD_LEFT), 'name' => 'Student '.$i, 'birth_date' => '2008-01-02']);
+        }
+
+        $json = $this->withSession(['is_admin' => true])->getJson('/admin/export/pdf?all=1&tka_year=2026');
+        $json->assertStatus(422);
+        $this->assertStringContainsString('dibatasi maksimal 50 siswa', $json->json('message'));
+        $this->assertStringContainsString('51 siswa', $json->json('message'));
+
+        $this->withSession(['is_admin' => true])->get('/admin/export/pdf?all=1&tka_year=2026')
+            ->assertRedirect(route('admin.dashboard', ['tka_year' => 2026]))
+            ->assertSessionHasErrors('export');
+    }
+
     public function test_admin_csv_import_reports_invalid_file_errors(): void
     {
         $file = UploadedFile::fake()->createWithContent('salah-format.csv', 'kolom,salah'.PHP_EOL);
@@ -346,7 +362,9 @@ class AdminPortalTest extends TestCase
             ->assertSee('name="csv_file"', false)
             ->assertSee(route('admin.import.template'), false)
             ->assertSee('id="tka_year"', false)
-            ->assertSee('yearFilter.form?.submit()', false);
+            ->assertSee('yearFilter.form?.submit()', false)
+            ->assertDontSee('Ekspor PDF semua')
+            ->assertSee('Ekspor PDF tersedia lewat pencarian');
     }
 
     public function test_admin_pdf_upload_is_stored_on_private_disk_only(): void

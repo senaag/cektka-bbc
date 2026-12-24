@@ -20,7 +20,7 @@
             <span id="export-progress-status">Menyiapkan berkas...</span>
         </div>
         <p id="export-overlay-error" class="mt-4 hidden rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm leading-6 text-rose-800" role="alert"></p>
-        <button id="export-overlay-close" type="button" class="mt-4 hidden min-h-11 w-full rounded-full bg-[#101820] px-5 text-sm font-bold text-white hover:bg-[#233441]">Tutup</button>
+        <button id="export-overlay-close" type="button" class="mt-4 hidden min-h-11 w-full rounded-full bg-[#101820] px-5 text-sm font-bold text-white hover:bg-[#233441]">Tutup dan coba lagi</button>
     </div>
 </div>
 
@@ -138,7 +138,12 @@
             });
 
             if (!response.ok) {
-                throw new Error('Server mengembalikan status ' + response.status + '. Coba lagi beberapa saat.');
+                let message = 'Server mengembalikan status ' + response.status + '. Coba lagi beberapa saat.';
+                try {
+                    const payload = await response.json();
+                    if (payload && payload.message) message = payload.message;
+                } catch (_) {}
+                throw new Error(message);
             }
 
             const contentType = (response.headers.get('content-type') || '').toLowerCase();
@@ -159,7 +164,10 @@
             saveBlob(blob, filename);
             window.setTimeout(resetOverlay, 700);
         } catch (error) {
-            showError(error instanceof Error ? error.message : 'Terjadi kendala saat menyiapkan berkas ekspor.');
+            const message = error instanceof TypeError
+                ? 'Koneksi ke server terputus. Periksa koneksi lalu tutup dan coba lagi.'
+                : (error instanceof Error ? error.message : 'Terjadi kendala saat menyiapkan berkas ekspor.');
+            showError(message);
         }
     };
 

@@ -15,6 +15,8 @@ use Illuminate\View\View;
 
 class AdminDashboardController extends Controller
 {
+    private const PDF_EXPORT_LIMIT = 50;
+
     public function show(Student $student): View
     {
         $student->load(['scores.subject']);
@@ -41,6 +43,7 @@ class AdminDashboardController extends Controller
             'years' => $years,
             'tkaYear' => $year,
             'activeYearCount' => Student::where('tka_year', (int) config('school.tka_year', 2026))->count(),
+            'pdfExportLimit' => self::PDF_EXPORT_LIMIT,
         ]);
     }
 
@@ -164,6 +167,17 @@ class AdminDashboardController extends Controller
         [$query, $redirect, $year] = $this->buildExportQuery($request);
         if ($redirect) {
             return $redirect;
+        }
+
+        $count = (clone $query)->count();
+        if ($count > self::PDF_EXPORT_LIMIT) {
+            $message = 'Ekspor PDF dibatasi maksimal '.self::PDF_EXPORT_LIMIT.' siswa per berkas. Gunakan filter pencarian atau pilih siswa hingga '.self::PDF_EXPORT_LIMIT.', lalu ekspor kembali. Saat ini terdapat '.$count.' siswa.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            return redirect()->route('admin.dashboard', $request->only('q', 'page', 'tka_year'))
+                ->withErrors(['export' => $message]);
         }
 
         if (function_exists('set_time_limit')) {
