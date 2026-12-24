@@ -9,6 +9,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'student.result.session' => \App\Http\Middleware\RequireVerifiedStudent::class,
             'admin.auth' => \App\Http\Middleware\RequireAdmin::class,
+            'admin.data.modify' => \App\Http\Middleware\RequireDataModificationEnabled::class,
         ]);
     })
     ->withRouting(

@@ -30,6 +30,7 @@ Dokumen acuan produk dan desain tersedia di [`panduan/prd.md`](panduan/prd.md) d
 - Ekspor CSV dan PDF untuk siswa terpilih, hasil pencarian, atau seluruh siswa. Format CSV ekspor sama dengan format impor (satu baris per siswa, 19 kolom DKHTKA) sehingga dapat diimpor kembali. Saat ekspor berjalan, halaman menampilkan overlay buram dengan indikator progres sampai berkas selesai diunduh. PDF menggunakan format portofolio/CV A4 portrait, satu siswa satu halaman, dengan identitas sekolah, kartu ringkasan capaian, nilai per mata uji, predikat, dan catatan sumber data. Ekspor seluruh peserta memerlukan waktu lebih lama karena menghasilkan satu halaman untuk setiap siswa.
 - Impor CSV data siswa langsung dari panel admin untuk tahun `TKA_YEAR` aktif. Tersedia unduh contoh format CSV dan panel contoh pengisian kolom; data tahun lain tidak dihapus.
 - Hapus seluruh data siswa dan nilai untuk tahun `TKA_YEAR` aktif saja. Tersedia peringatan permanen, konfirmasi browser, dan verifikasi kata sandi admin sebelum transaksi dijalankan; data tahun lain tetap aman.
+- Fitur impor CSV (termasuk unduh template) dan hapus data hanya tampil dan dapat diakses saat `MODIFY_DATA=true`; saat `false`, UI disembunyikan dan endpoint mengembalikan 403.
 - Unggah PDF DKHTKA ke storage privat sebagai staging. Berkas belum diparsing otomatis dan tidak mengubah data siswa.
 
 ## Teknologi
@@ -110,6 +111,7 @@ TKA_YEAR=2026
 
 ADMIN_EMAIL=admin@sekolah.sch.id
 ADMIN_PASSWORD=ganti-dengan-sandi-kuat
+MODIFY_DATA=false
 ```
 
 | Variabel | Keterangan |
@@ -118,6 +120,7 @@ ADMIN_PASSWORD=ganti-dengan-sandi-kuat
 | `SCHOOL_NPSN` | NPSN sekolah |
 | `SCHOOL_LEVEL` | Wajib salah satu dari `SD`, `SMP`, `SMA`, atau `SMK`; nilai lain menggagalkan boot aplikasi |
 | `TKA_YEAR` | Tahun pelaksanaan TKA aktif; menentukan tahun data yang diimpor, menjadi default filter/ekspor admin, dan default rekap publik |
+| `MODIFY_DATA` | `true` menampilkan dan mengaktifkan impor CSV serta hapus data tahun aktif di panel admin; `false` menyembunyikan dan memblokir fitur tersebut. Default `false`. |
 | `ADMIN_EMAIL` | Email login administrator |
 | `ADMIN_PASSWORD` | Kata sandi login administrator; kosongkan atau gunakan nilai kuat di production |
 

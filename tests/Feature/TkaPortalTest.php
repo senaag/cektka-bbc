@@ -88,7 +88,7 @@ class TkaPortalTest extends TestCase
         $this->assertSame(['Beta Student', 'Alpha Student'], $leaders->pluck('name')->all());
         $this->assertSame(['Bahasa Inggris', 'Ekonomi'], $leaders[0]->specialScores->pluck('subject.name')->all());
         $this->assertSame(['Bahasa Indonesia', 'Matematika'], $leaders[1]->specialScores->pluck('subject.name')->all());
-        $response->assertSee('Rata-rata nilai Istimewa')->assertSee('Bahasa Inggris')->assertSee('Matematika');
+        $response->assertDontSee('Rata-rata nilai Istimewa')->assertSee('Bahasa Inggris')->assertSee('Matematika');
     }
 
     public function test_same_nisn_can_exist_in_multiple_years_and_lookup_uses_latest_year(): void

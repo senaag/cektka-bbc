@@ -18,7 +18,7 @@ class AdminPortalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['school.admin_email' => 'admin@example.test', 'school.admin_password' => 'demo-secret']);
+        config(['school.admin_email' => 'admin@example.test', 'school.admin_password' => 'demo-secret', 'school.modify_data' => true]);
     }
 
     public function test_admin_login_and_dashboard_access_are_protected(): void
@@ -315,6 +315,24 @@ class AdminPortalTest extends TestCase
             ->assertSessionHas('import_errors');
 
         $this->assertDatabaseCount('students', 0);
+    }
+
+    public function test_modify_data_false_hides_and_blocks_csv_import_and_deletion(): void
+    {
+        config(['school.modify_data' => false]);
+        $student = Student::create(['nisn' => '0011223601', 'name' => 'Protected Student', 'birth_date' => '2008-01-02']);
+
+        $this->withSession(['is_admin' => true])->get('/admin')->assertOk()
+            ->assertSee('Ekspor CSV')
+            ->assertDontSee('Impor CSV')
+            ->assertDontSee('Zona berbahaya')
+            ->assertDontSee('name="csv_file"', false)
+            ->assertDontSee('id="delete_password"', false);
+
+        $this->withSession(['is_admin' => true])->post(route('admin.import.csv'), [])->assertForbidden();
+        $this->withSession(['is_admin' => true])->get(route('admin.import.template'))->assertForbidden();
+        $this->withSession(['is_admin' => true])->delete(route('admin.data.delete'), ['password' => 'demo-secret'])->assertForbidden();
+        $this->assertDatabaseHas('students', ['id' => $student->id]);
     }
 
     public function test_admin_export_controls_include_progress_overlay(): void
