@@ -19,8 +19,12 @@ class ResultLookupController extends Controller
             'tanggal_lahir' => ['required', 'date_format:Y-m-d'],
         ]);
 
-        $student = Student::query()->where('nisn', $validated['nisn'])
-            ->whereDate('birth_date', $validated['tanggal_lahir'])->first();
+        $student = Student::query()
+            ->where('nisn', $validated['nisn'])
+            ->whereDate('birth_date', $validated['tanggal_lahir'])
+            ->orderByDesc('tka_year')
+            ->orderByDesc('id')
+            ->first();
 
         if (! $student) {
             return back()->withErrors(['lookup' => 'Data tidak ditemukan atau identitas tidak sesuai. Periksa kembali NISN dan tanggal lahir.'])->onlyInput();
@@ -36,15 +40,15 @@ class ResultLookupController extends Controller
     {
         $student = Student::with('scores.subject')->findOrFail($request->session()->get('verified_student_id'));
 
-        return response()->view('results.show', compact('student'))->header('Cache-Control', 'private, no-store');
+        return response()->view('results.show', ['student' => $student, 'tkaYear' => $student->tka_year])->header('Cache-Control', 'private, no-store');
     }
 
     public function downloadPdf(Request $request): Response
     {
         $student = Student::with('scores.subject')->findOrFail($request->session()->get('verified_student_id'));
-        $pdf = Pdf::loadView('pdf.student-result', compact('student'))->setPaper('a4', 'portrait');
+        $pdf = Pdf::loadView('pdf.student-result', ['student' => $student, 'tkaYear' => $student->tka_year])->setPaper('a4', 'portrait');
 
-        return $pdf->download('hasil-tka-'.config('school.tka_year').'-'.Str::slug($student->name).'.pdf')
+        return $pdf->download('hasil-tka-'.$student->tka_year.'-'.Str::slug($student->name).'.pdf')
             ->header('Cache-Control', 'private, no-store');
     }
 

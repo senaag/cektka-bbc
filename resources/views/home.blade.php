@@ -7,7 +7,7 @@
     <div><label for="nisn" class="mb-2 block text-sm font-bold">NISN</label><input id="nisn" name="nisn" value="{{ old('nisn') }}" inputmode="numeric" autocomplete="off" maxlength="10" pattern="[0-9]{10}" required class="h-14 w-full rounded-xl border border-slate-300 px-4 text-base outline-none focus:border-[#00880d] focus:ring-2 focus:ring-[#00880d]/20" placeholder="10 digit NISN"></div>
     <div><label for="tanggal_lahir" class="mb-2 block text-sm font-bold">Tanggal lahir</label><input id="tanggal_lahir" name="tanggal_lahir" type="date" required class="h-14 w-full rounded-xl border border-slate-300 px-4 text-base outline-none focus:border-[#00880d] focus:ring-2 focus:ring-[#00880d]/20"></div>
     <button class="h-14 w-full rounded-full bg-[#00880d] px-6 font-bold text-white transition hover:bg-[#087719] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101820]">Lihat nilai <span aria-hidden="true">→</span></button>
-</form><p class="mt-5 text-center text-xs leading-5 text-slate-500">Data hanya untuk peserta TKA {{ config('school.name') }}. Percobaan pencarian dibatasi demi keamanan.</p></div>
+</form><p class="mt-5 text-center text-xs leading-5 text-slate-500">Data hanya untuk peserta didik {{ config('school.name') }}. Percobaan pencarian dibatasi demi keamanan.</p></div>
 <div class="mx-auto mt-8 max-w-lg rounded-2xl bg-[#e9f1e7] px-5 py-4 text-sm leading-6 text-[#344b36]"><strong>Privasi terjaga.</strong> Hasil hanya ditampilkan setelah verifikasi dan tidak disertakan pada URL.</div>
 </section>
 @endsection

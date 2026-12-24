@@ -91,6 +91,66 @@ class TkaPortalTest extends TestCase
         $response->assertSee('Rata-rata nilai Istimewa')->assertSee('Bahasa Inggris')->assertSee('Matematika');
     }
 
+    public function test_same_nisn_can_exist_in_multiple_years_and_lookup_uses_latest_year(): void
+    {
+        $old = Student::create(['tka_year' => 2026, 'nisn' => '0012349999', 'name' => 'Old Year Student', 'birth_date' => '2008-01-02']);
+        $new = Student::create(['tka_year' => 2027, 'nisn' => '0012349999', 'name' => 'New Year Student', 'birth_date' => '2008-01-02']);
+        config(['school.tka_year' => 2028]);
+
+        $this->post('/hasil/cari', ['nisn' => '0012349999', 'tanggal_lahir' => '2008-01-02'])
+            ->assertRedirect('/hasil-saya')
+            ->assertSessionHas('verified_student_id', $new->id);
+        $this->assertNotSame($old->id, $new->id);
+        $this->withoutVite()->get('/hasil-saya')->assertOk()->assertSee('TKA 2027');
+
+        config(['school.tka_year' => 2029]);
+        $this->post('/hasil/cari', ['nisn' => '0012349999', 'tanggal_lahir' => '2008-01-02'])
+            ->assertRedirect('/hasil-saya')
+            ->assertSessionHas('verified_student_id', $new->id);
+    }
+
+    public function test_recap_can_filter_by_tka_year_and_isolates_data(): void
+    {
+        $old = Student::create(['tka_year' => 2026, 'nisn' => '0011223390', 'name' => 'Old Recap Student', 'birth_date' => '2008-01-02']);
+        $new = Student::create(['tka_year' => 2027, 'nisn' => '0011223391', 'name' => 'New Recap Student', 'birth_date' => '2008-01-02']);
+        $subject = Subject::create(['name' => 'Matematika', 'is_required' => true]);
+        StudentScore::create(['student_id' => $old->id, 'subject_id' => $subject->id, 'score' => '800.00', 'source_category' => 'Istimewa', 'is_required' => true, 'source_order' => 1]);
+        StudentScore::create(['student_id' => $new->id, 'subject_id' => $subject->id, 'score' => '500.00', 'source_category' => 'Memadai', 'is_required' => true, 'source_order' => 1]);
+        config(['school.tka_year' => 2027]);
+
+        $this->withoutVite()->get('/rekapitulasi')->assertOk()
+            ->assertSee('New Recap Student')
+            ->assertDontSee('Old Recap Student')
+            ->assertSee('TKA 2026')
+            ->assertSee('TKA 2027');
+
+        $oldResponse = $this->withoutVite()->get('/rekapitulasi?tka_year=2026')->assertOk()
+            ->assertSee('Old Recap Student')
+            ->assertDontSee('New Recap Student');
+        $this->assertSame(['Old Recap Student'], $oldResponse->viewData('topScores')['Matematika']->pluck('name')->all());
+    }
+
+    public function test_importer_writes_active_tka_year_without_removing_previous_year_data(): void
+    {
+        Student::create(['tka_year' => 2026, 'nisn' => '0012345678', 'name' => 'Old Year Student', 'birth_date' => '2008-01-02']);
+        config(['school.tka_year' => 2027]);
+        $path = tempnam(sys_get_temp_dir(), 'tka-csv-');
+        file_put_contents($path, implode(PHP_EOL, [
+            'no_urut,nomor_peserta_tka,nisn,nama_peserta,tempat_lahir,tanggal_lahir,bahasa_indonesia,predikat_bahasa_indonesia,bahasa_inggris,predikat_bahasa_inggris,matematika,predikat_matematika,pilihan_1_mapel,pilihan_1_nilai,predikat_pilihan_1,pilihan_2_mapel,pilihan_2_nilai,predikat_pilihan_2,keterangan',
+            '1,P-2027-1,0012345678,New Year Student,Bandung,2008-01-02,800.00,Istimewa,700.00,Baik,600.00,Memadai,Ekonomi,650.00,Baik,Sejarah,500.00,Memadai,',
+        ]).PHP_EOL);
+
+        try {
+            $this->artisan('tka:import-official-csv', ['file' => $path, '--expected' => 1])->assertSuccessful();
+        } finally {
+            @unlink($path);
+        }
+
+        $this->assertDatabaseHas('students', ['nisn' => '0012345678', 'tka_year' => 2026, 'name' => 'Old Year Student']);
+        $this->assertDatabaseHas('students', ['nisn' => '0012345678', 'tka_year' => 2027, 'name' => 'New Year Student']);
+        $this->assertSame(2, Student::where('nisn', '0012345678')->count());
+    }
+
     public function test_recap_shows_top_subject_averages_and_top_scores_for_required_subjects(): void
     {
         $studentA = Student::create(['nisn' => '0011223301', 'name' => 'Student A', 'birth_date' => '2008-01-02']);

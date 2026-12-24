@@ -8,12 +8,13 @@ Dokumen acuan produk dan desain tersedia di [`panduan/prd.md`](panduan/prd.md) d
 
 ### Portal siswa
 - Beranda dengan form pencarian NISN 10 digit dan tanggal lahir.
-- Verifikasi dilakukan di server melalui `POST /hasil/cari`; identitas tidak dikirim melalui URL.
+- Verifikasi dilakukan di server melalui `POST /hasil/cari`; identitas tidak dikirim melalui URL. Lookup mencakup data seluruh tahun TKA yang tersimpan; jika NISN memiliki beberapa tahun, hasil tahun terbaru yang ditampilkan.
 - Hasil pribadi menampilkan nilai per mata uji, predikat sumber, penanda Istimewa, dan tautan unduh PDF.
 - PDF individual berukuran A4 dibuat dari database dan hanya dapat diakses melalui session hasil yang terverifikasi.
 - Nilai kosong atau tanda `-` ditampilkan sebagai **Tidak tersedia**, bukan nol.
 
 ### Rekapitulasi publik (`/rekapitulasi`)
+- Tombol filter tahun TKA untuk melihat rekapitulasi tahun tertentu.
 - Sepuluh siswa dengan jumlah predikat Istimewa terbanyak.
 - Sepuluh siswa dengan rata-rata nilai tertinggi.
 - Lima mata pelajaran dengan rata-rata tertinggi.
@@ -24,8 +25,11 @@ Dokumen acuan produk dan desain tersedia di [`panduan/prd.md`](panduan/prd.md) d
 ### Panel admin
 - Login admin melalui `/admin/login` dengan kredensial dari environment.
 - Pencarian siswa berdasarkan nama, NISN, atau nomor peserta.
+- Filter tahun TKA untuk melihat, mencari, dan mengekspor data tahun tertentu tanpa mencampur data tahun lain.
 - Halaman detail siswa menampilkan seluruh nilai dan predikat.
-- Ekspor CSV dan PDF untuk siswa terpilih, hasil pencarian, atau seluruh siswa. Saat ekspor berjalan, halaman menampilkan overlay buram dengan indikator progres sampai berkas selesai diunduh. PDF menggunakan format portofolio/CV A4 portrait, satu siswa satu halaman, dengan identitas sekolah, kartu ringkasan capaian, nilai per mata uji, predikat, dan catatan sumber data. Ekspor seluruh peserta memerlukan waktu lebih lama karena menghasilkan satu halaman untuk setiap siswa.
+- Ekspor CSV dan PDF untuk siswa terpilih, hasil pencarian, atau seluruh siswa. Format CSV ekspor sama dengan format impor (satu baris per siswa, 19 kolom DKHTKA) sehingga dapat diimpor kembali. Saat ekspor berjalan, halaman menampilkan overlay buram dengan indikator progres sampai berkas selesai diunduh. PDF menggunakan format portofolio/CV A4 portrait, satu siswa satu halaman, dengan identitas sekolah, kartu ringkasan capaian, nilai per mata uji, predikat, dan catatan sumber data. Ekspor seluruh peserta memerlukan waktu lebih lama karena menghasilkan satu halaman untuk setiap siswa.
+- Impor CSV data siswa langsung dari panel admin untuk tahun `TKA_YEAR` aktif. Tersedia unduh contoh format CSV dan panel contoh pengisian kolom; data tahun lain tidak dihapus.
+- Hapus seluruh data siswa dan nilai untuk tahun `TKA_YEAR` aktif saja. Tersedia peringatan permanen, konfirmasi browser, dan verifikasi kata sandi admin sebelum transaksi dijalankan; data tahun lain tetap aman.
 - Unggah PDF DKHTKA ke storage privat sebagai staging. Berkas belum diparsing otomatis dan tidak mengubah data siswa.
 
 ## Teknologi
@@ -78,11 +82,13 @@ Dokumen acuan produk dan desain tersedia di [`panduan/prd.md`](panduan/prd.md) d
    php artisan tka:import-official-csv
    ```
 
-   Secara default command membaca `panduan/DKHTKA_2026_SMK_BUDI_BAKTI_CIWIDEY.csv`. Letak file lain dapat diberikan sebagai argumen:
+   Secara default command membaca `panduan/DKHTKA_2026_SMK_BUDI_BAKTI_CIWIDEY.csv` dan memakai tahun dari `TKA_YEAR`. Letak file lain dapat diberikan sebagai argumen, termasuk untuk tahun TKA baru:
 
    ```bash
-   php artisan tka:import-official-csv /path/ke/DKHTKA.csv
+   php artisan tka:import-official-csv /path/ke/DKHTKA.csv --expected=458
    ```
+
+   Atur `TKA_YEAR` ke tahun baru sebelum impor. Data tahun lama tidak dihapus; setiap siswa disimpan dengan `tka_year` masing-masing. Gunakan `--expected=0` jika jumlah peserta tidak dibatasi.
 
 6. Jalankan server pengembangan:
 
@@ -111,7 +117,7 @@ ADMIN_PASSWORD=ganti-dengan-sandi-kuat
 | `SCHOOL_NAME` | Nama sekolah yang tampil di halaman dan PDF |
 | `SCHOOL_NPSN` | NPSN sekolah |
 | `SCHOOL_LEVEL` | Wajib salah satu dari `SD`, `SMP`, `SMA`, atau `SMK`; nilai lain menggagalkan boot aplikasi |
-| `TKA_YEAR` | Tahun pelaksanaan TKA |
+| `TKA_YEAR` | Tahun pelaksanaan TKA aktif; menentukan tahun data yang diimpor, menjadi default filter/ekspor admin, dan default rekap publik |
 | `ADMIN_EMAIL` | Email login administrator |
 | `ADMIN_PASSWORD` | Kata sandi login administrator; kosongkan atau gunakan nilai kuat di production |
 
@@ -119,17 +125,20 @@ Konfigurasi sekolah dibaca melalui `config('school.*')`, bukan pemanggilan `env(
 
 ## Data dan Aturan Perhitungan
 
-Dataset awal berisi **458 peserta** dan **2.290 record nilai** (lima slot per peserta). Importer memeriksa:
+Dataset awal berisi **458 peserta** dan **2.290 record nilai** (lima slot per peserta). Setiap baris `students` menyimpan `tka_year`, dengan keunikan NISN dan nomor peserta per tahun. Importer memeriksa:
 
-- Header CSV DKHTKA dan jumlah tepat 458 baris.
-- Nomor urut berurutan, NISN 10 digit, dan tidak ada NISN/nomor peserta duplikat.
+- Header CSV DKHTKA dan jumlah baris sesuai `--expected` (default 458).
+- Nomor urut berurutan, NISN 10 digit, field wajib tidak kosong, dan tidak ada NISN/nomor peserta duplikat di dalam file.
+- Nomor peserta tidak boleh sudah dipakai NISN lain pada tahun TKA yang sama di database.
 - Tanggal lahir berformat `YYYY-MM-DD`.
 - Lima pasangan nilai dan predikat per peserta.
 - Nilai `-` dan predikat `-` diubah menjadi `NULL`.
 
+Seluruh baris divalidasi lebih dahulu sebelum transaksi database dijalankan. Jika ada satu baris bermasalah, seluruh impor dibatalkan dan daftar nilai ganda/kesalahan beserta nomor baris ditampilkan tanpa mengubah database.
+
 Nilai dan predikat sumber dipertahankan. Penanda **Istimewa** dihitung aplikasi untuk skor `>= 725.00`. Rata-rata adalah statistik hitungan aplikasi, bukan skor total resmi TKA.
 
-Command impor resmi akan mengganti nilai peserta dengan NISN yang sama dan menghapus record demo lokal (`DEMO-0001`) bila masih ada. Data dummy dapat dibuat ulang dengan:
+Saat impor, `TKA_YEAR` menentukan tahun data. Untuk menambah tahun baru, ubah `TKA_YEAR`, siapkan CSV tahun tersebut, lalu jalankan `tka:import-official-csv`. Data tahun sebelumnya tetap tersimpan dan dapat dibuka melalui filter tahun di panel admin. Impor menolak NISN atau nomor peserta yang sudah ada pada tahun aktif; seluruh file dibatalkan tanpa perubahan. Untuk memperbarui data tahun aktif, hapus data tahun aktif melalui panel admin lalu impor ulang. Record demo tahun aktif (`DEMO-0001`) bila ada juga dihapus. Data dummy dapat dibuat ulang dengan:
 
 ```bash
 php artisan tka:demo-seed
@@ -150,6 +159,9 @@ php artisan tka:demo-seed
 | `GET` | `/admin` | Panel admin, dilindungi session admin |
 | `GET` | `/admin/students/{student}` | Detail nilai siswa |
 | `POST` | `/admin/pdf` | Unggah PDF ke staging privat |
+| `POST` | `/admin/import/csv` | Impor CSV siswa untuk tahun `TKA_YEAR` aktif |
+| `GET` | `/admin/import/template` | Unduh contoh format CSV impor |
+| `DELETE` | `/admin/data/active-year` | Hapus data tahun `TKA_YEAR` aktif dengan kata sandi admin |
 | `GET` | `/admin/export` | Ekspor CSV |
 | `GET` | `/admin/export/pdf` | Ekspor laporan PDF formal |
 | `POST` | `/admin/logout` | Keluar dari panel admin |

@@ -20,7 +20,10 @@ Route::middleware('admin.auth')->prefix('admin')->name('admin.')->group(function
     Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
     Route::get('/students/{student}', [AdminDashboardController::class, 'show'])->name('students.show');
     Route::post('/pdf', [AdminDashboardController::class, 'upload'])->name('pdf.upload');
+    Route::post('/import/csv', [AdminDashboardController::class, 'importCsv'])->name('import.csv');
+    Route::get('/import/template', [AdminDashboardController::class, 'downloadCsvTemplate'])->name('import.template');
     Route::get('/export', [AdminDashboardController::class, 'export'])->name('export');
     Route::get('/export/pdf', [AdminDashboardController::class, 'exportPdf'])->name('export.pdf');
+    Route::delete('/data/active-year', [AdminDashboardController::class, 'deleteActiveYearData'])->name('data.delete');
     Route::post('/logout', [AdminAuthController::class, 'destroy'])->name('logout');
 });

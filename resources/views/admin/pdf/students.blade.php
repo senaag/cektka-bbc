@@ -34,6 +34,7 @@
     </style>
 </head>
 <body>
+@php $displayYear = $tkaYear ?? (int) config('school.tka_year', 2026); @endphp
 @foreach($students as $student)
     @php
         $sortedScores = $student->scores->sortBy('source_order')->values();
@@ -52,7 +53,7 @@
         <div class="topbar">
             <div class="school">{{ config('school.name') }}</div>
             <div class="title">Portofolio Hasil Tes Kemampuan Akademik</div>
-            <div class="year">TKA {{ config('school.tka_year') }} · Jenjang {{ config('school.level') }} · NPSN {{ config('school.npsn') }}</div>
+            <div class="year">TKA {{ $displayYear }} · Jenjang {{ config('school.level') }} · NPSN {{ config('school.npsn') }}</div>
         </div>
 
         <div class="hero">
@@ -64,7 +65,7 @@
         <div class="metrics">
             <div class="metric"><div class="metric-label">Rata-rata aplikasi</div><div class="metric-value">{{ $average }}</div><div class="metric-hint">bukan skor total resmi TKA</div></div>
             <div class="metric"><div class="metric-label">Predikat Istimewa</div><div class="metric-value">{{ $specialCount }} <span style="font-size: 9px; font-weight: normal;">mata uji</span></div><div class="metric-hint">skor minimal 725,00</div></div>
-            <div class="metric last"><div class="metric-label">Mata uji tersedia</div><div class="metric-value">{{ $availableScores->count() }} <span style="font-size: 9px; font-weight: normal;">dari {{ $student->scores->count() }}</span></div><div class="metric-hint">{{ config('school.level') }} · TKA {{ config('school.tka_year') }}</div></div>
+            <div class="metric last"><div class="metric-label">Mata uji tersedia</div><div class="metric-value">{{ $availableScores->count() }} <span style="font-size: 9px; font-weight: normal;">dari {{ $student->scores->count() }}</span></div><div class="metric-hint">{{ config('school.level') }} · TKA {{ $displayYear }}</div></div>
         </div>
 
         <div class="section-title">Capaian per Mata Uji <span class="section-hint">· predikat mengikuti data sumber</span></div>

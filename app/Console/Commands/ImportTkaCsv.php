@@ -11,17 +11,19 @@ use Illuminate\Support\Facades\Validator;
 
 class ImportTkaCsv extends Command
 {
-    protected $signature = 'tka:import {file : CSV hasil ekstraksi yang sudah diverifikasi}';
-    protected $description = 'Impor data TKA terverifikasi dari CSV staging';
+    protected $signature = 'tka:import {file : CSV hasil ekstraksi yang sudah diverifikasi} {--expected=458 : Jumlah peserta yang diharapkan; 0 untuk tidak membatasi}';
+    protected $description = 'Impor data TKA terverifikasi dari CSV staging untuk tahun TKA aktif';
 
     public function handle(): int
     {
+        $tkaYear = (int) config('school.tka_year', 2026);
+        $expectedRows = (int) $this->option('expected');
         $path = $this->argument('file');
         if (! is_file($path) || ! ($handle = fopen($path, 'r'))) {
             $this->error('File CSV tidak dapat dibaca.');
             return self::FAILURE;
         }
-        $headers = fgetcsv($handle);
+        $headers = fgetcsv($handle, null, ',', '"', '');
         $expected = ['participant_number', 'nisn', 'name', 'birth_place', 'birth_date', 'subject_1', 'score_1', 'category_1', 'subject_2', 'score_2', 'category_2', 'subject_3', 'score_3', 'category_3', 'subject_4', 'score_4', 'category_4', 'subject_5', 'score_5', 'category_5'];
         if ($headers !== $expected) {
             fclose($handle);
@@ -31,7 +33,7 @@ class ImportTkaCsv extends Command
 
         $rows = [];
         $failures = [];
-        while (($values = fgetcsv($handle)) !== false) {
+        while (($values = fgetcsv($handle, null, ',', '"', '')) !== false) {
             $row = array_combine($headers, $values);
             $data = ['nisn' => $row['nisn'], 'name' => $row['name'], 'birth_date' => $row['birth_date']];
             $validator = Validator::make($data, ['nisn' => ['required', 'digits:10'], 'name' => ['required', 'string', 'max:150'], 'birth_date' => ['required', 'date_format:Y-m-d']]);
@@ -45,16 +47,16 @@ class ImportTkaCsv extends Command
         fclose($handle);
 
         $batch = DB::table('import_batches')->insertGetId(['source_file' => basename($path), 'rows_read' => count($rows) + count($failures), 'rows_succeeded' => 0, 'rows_failed' => count($failures), 'operator' => get_current_user(), 'created_at' => now(), 'updated_at' => now()]);
-        if ($failures || count($rows) !== 458) {
+        if ($failures || ($expectedRows > 0 && count($rows) !== $expectedRows)) {
             foreach ($failures as $failure) $this->error($failure);
-            $this->error('Impor dibatalkan: harus tepat 458 baris valid dan tanpa kesalahan. Batch audit #'.$batch.'.');
+            $this->error('Impor dibatalkan: harus '.$expectedRows.' baris valid dan tanpa kesalahan. Batch audit #'.$batch.'.');
             return self::FAILURE;
         }
 
         try {
-            DB::transaction(function () use ($rows, $batch): void {
+            DB::transaction(function () use ($rows, $batch, $tkaYear): void {
                 foreach ($rows as $row) {
-                    $student = Student::create(['nisn' => $row['nisn'], 'participant_number' => $row['participant_number'] ?: null, 'name' => $row['name'], 'birth_place' => $row['birth_place'] ?: null, 'birth_date' => $row['birth_date']]);
+                    $student = Student::create(['tka_year' => $tkaYear, 'nisn' => $row['nisn'], 'participant_number' => $row['participant_number'] ?: null, 'name' => $row['name'], 'birth_place' => $row['birth_place'] ?: null, 'birth_date' => $row['birth_date']]);
                     for ($slot = 1; $slot <= 5; $slot++) {
                         $required = $slot <= 3;
                         $subject = Subject::firstOrCreate(['name' => $row["subject_{$slot}"]], ['is_required' => $required]);
@@ -67,7 +69,7 @@ class ImportTkaCsv extends Command
             $this->error('Transaksi dibatalkan: '.$exception->getMessage());
             return self::FAILURE;
         }
-        $this->info('Berhasil mengimpor 458 peserta dan 2.290 record nilai. Batch audit #'.$batch.'.');
+        $this->info('Berhasil mengimpor '.count($rows).' peserta ('.(count($rows) * 5).' record nilai) untuk TKA '.$tkaYear.'. Batch audit #'.$batch.'.');
         return self::SUCCESS;
     }
 }
