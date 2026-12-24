@@ -28,13 +28,14 @@
         .result { margin-top: 2px; }
         .value { font-size: 14px; font-weight: bold; }
         .badge { margin-left: 5px; padding: 2px 6px; font-size: 7.5px; font-weight: bold; }
+        .converted { margin-left: 6px; color: #5b6760; font-size: 8px; font-weight: bold; }
         .empty-score { color: #6b776f; font-size: 8px; }
         .notes { margin-top: 11px; padding: 9px 11px; background: #f7f9f6; border: 1px solid #e0e8de; color: #4d5a50; font-size: 7.5px; line-height: 1.5; }
         .footer { margin-top: 11px; padding-top: 6px; border-top: 1px solid #d3d9d3; color: #5b6760; font-size: 7.5px; }
     </style>
 </head>
 <body>
-@php $displayYear = $tkaYear ?? (int) config('school.tka_year', 2026); @endphp
+@php $displayYear = $tkaYear ?? (int) config('school.tka_year', 2026); $conversionSupported = app(\App\Services\TkaGradingPolicy::class)->supportsConversion(); @endphp
 @foreach($students as $student)
     @php
         $sortedScores = $student->scores->sortBy('source_order')->values();
@@ -43,10 +44,10 @@
         $specialCount = $student->scores->filter(fn ($score) => $score->isIstimewa())->count();
         $birth = collect([$student->birth_place, $student->birth_date?->format('d/m/Y')])->filter()->implode(', ');
         $categoryStyles = [
-            'Istimewa' => ['bg' => '#d9f5df', 'fg' => '#166534'],
-            'Baik' => ['bg' => '#dbeafe', 'fg' => '#1e40af'],
-            'Memadai' => ['bg' => '#fef3c7', 'fg' => '#92400e'],
-            'Kurang' => ['bg' => '#ffe4e6', 'fg' => '#9f1239'],
+            'Istimewa' => ['bg' => '#ede9fe', 'fg' => '#5b21b6'],
+            'Baik' => ['bg' => '#dcfce7', 'fg' => '#166534'],
+            'Memadai' => ['bg' => '#fef9c3', 'fg' => '#854d0e'],
+            'Kurang' => ['bg' => '#fee2e2', 'fg' => '#991b1b'],
         ];
     @endphp
     <div class="student-page" @if(! $loop->last) style="page-break-after: always;" @endif>
@@ -86,7 +87,7 @@
             <div class="score-card {{ $score->is_required ? '' : 'optional' }}">
                 <strong class="subject">{{ $score->subject->name }}</strong><span class="type">{{ $score->is_required ? 'Mata uji wajib' : 'Mata uji pilihan' }}</span><br>
                 @if($score->score !== null)
-                    <span class="value">{{ number_format((float) $score->score, 2, ',', '.') }}</span><span class="badge" style="background: {{ $style['bg'] }}; color: {{ $style['fg'] }};">{{ $badgeLabel }}</span>
+                    <span class="value">{{ number_format((float) $score->score, 2, ',', '.') }}</span><span class="badge" style="background: {{ $style['bg'] }}; color: {{ $style['fg'] }};">{{ $badgeLabel }}</span>@if($conversionSupported)<span class="converted">Konversi: {{ $score->convertedScoreLabel() }}</span>@endif
                 @else
                     <span class="empty-score">Tidak tersedia — nilai tidak dihitung sebagai nol.</span>
                 @endif
@@ -95,7 +96,7 @@
             <div class="empty-score">Belum ada data nilai untuk siswa ini.</div>
         @endforelse
 
-        <div class="notes"><strong>Catatan:</strong> Nilai kosong atau tanda “-” ditampilkan sebagai tidak tersedia dan tidak dihitung sebagai nol. Penanda Istimewa dihitung aplikasi untuk skor ≥ 725,00 per mata uji; predikat lainnya mengikuti data sumber. Rata-rata merupakan hitungan aplikasi, bukan skor total resmi TKA. Sumber data: {{ config('school.source') }}.</div>
+        <div class="notes"><strong>Catatan:</strong> Nilai kosong atau tanda “-” ditampilkan sebagai tidak tersedia dan tidak dihitung sebagai nol. Penanda Istimewa dihitung aplikasi untuk skor ≥ 725,00 per mata uji; predikat lainnya mengikuti data sumber. Rata-rata merupakan hitungan aplikasi, bukan skor total resmi TKA. @if($conversionSupported)Nilai konversi dihitung linier dari skala TKA 200–800 dengan rumus 25 + (nilai − 200) / 600 × 75.@else Konversi belum diatur untuk jenjang {{ config('school.level') }}.@endif Sumber data: {{ config('school.source') }}.</div>
 
         <div class="footer">{{ config('school.name') }} · NPSN {{ config('school.npsn') }} · Dokumen internal administrasi sekolah · Dibuat {{ now()->format('d/m/Y H:i') }}<br>Halaman {{ $loop->iteration }} / {{ $students->count() }}</div>
     </div>

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Student;
 use App\Models\StudentScore;
 use App\Models\Subject;
+use App\Services\TkaGradingPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -30,6 +31,45 @@ class TkaPortalTest extends TestCase
         StudentScore::create(['student_id' => $student->id, 'subject_id' => $subject->id, 'score' => '725.00', 'source_category' => 'Baik', 'is_required' => true, 'source_order' => 1]);
 
         $this->withSession(['verified_student_id' => $student->id])->get('/hasil-saya')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('Istimewa');
+    }
+
+    public function test_predicate_badges_use_requested_colors(): void
+    {
+        $student = Student::create(['nisn' => '0011223380', 'name' => 'Color Student', 'birth_date' => '2008-01-02']);
+        $subject = Subject::create(['name' => 'Matematika', 'is_required' => true]);
+        foreach ([['Kurang', '400.00'], ['Memadai', '600.00'], ['Baik', '700.00'], ['Istimewa', '800.00']] as $index => [$category, $score]) {
+            StudentScore::create([
+                'student_id' => $student->id, 'subject_id' => $subject->id, 'score' => $score,
+                'source_category' => $category, 'is_required' => true, 'source_order' => $index + 1,
+            ]);
+        }
+
+        $this->withoutVite()->withSession(['verified_student_id' => $student->id])->get('/hasil-saya')->assertOk()
+            ->assertSee('Konversi:')
+            ->assertSee('50,00')
+            ->assertSee('87,50')
+            ->assertSee('100,00')
+            ->assertSee('bg-red-100 text-red-800')
+            ->assertSee('bg-yellow-100 text-yellow-800')
+            ->assertSee('bg-emerald-100 text-emerald-800')
+            ->assertSee('bg-purple-100 text-purple-800');
+    }
+
+    public function test_score_conversion_uses_200_to_800_scale_and_only_supported_levels(): void
+    {
+        $policy = app(TkaGradingPolicy::class);
+
+        $this->assertSame(25.0, $policy->convert(200));
+        $this->assertSame(62.5, $policy->convert(500));
+        $this->assertSame(90.63, $policy->convert(725));
+        $this->assertSame(100.0, $policy->convert(800));
+        $this->assertSame(25.0, $policy->convert(100));
+        $this->assertSame(100.0, $policy->convert(900));
+        $this->assertNull($policy->convert(null));
+
+        config(['school.level' => 'SD']);
+        $this->assertFalse($policy->supportsConversion());
+        $this->assertNull($policy->convert(500));
     }
 
     public function test_recap_is_public_and_pdf_route_is_protected(): void
@@ -181,12 +221,19 @@ class TkaPortalTest extends TestCase
 
         $response = $this->withoutVite()->get('/rekapitulasi')->assertOk();
         $subjectAverages = $response->viewData('subjectAverages');
+        $subjectLowestAverages = $response->viewData('subjectLowestAverages');
         $topScores = $response->viewData('topScores');
 
         $this->assertSame(
             ['Fisika', 'Kimia', 'Bahasa Indonesia', 'Bahasa Inggris', 'Matematika'],
             $subjectAverages->pluck('name')->all()
         );
+        $this->assertSame(
+            ['Biologi', 'Bahasa Inggris', 'Matematika', 'Bahasa Indonesia', 'Kimia'],
+            $subjectLowestAverages->pluck('name')->all()
+        );
+        $this->assertTrue($subjectLowestAverages->pluck('rank')->every(fn ($rank) => $rank >= 1));
+        $response->assertSee('5 Mata Pelajaran dengan Rata-rata Terendah');
         $this->assertSame(['Student A', 'Student B'], $topScores['Bahasa Indonesia']->pluck('name')->all());
         $this->assertSame(['Student B', 'Student A'], $topScores['Bahasa Inggris']->pluck('name')->all());
         $this->assertSame(['Student A', 'Student B'], $topScores['Matematika']->pluck('name')->all());

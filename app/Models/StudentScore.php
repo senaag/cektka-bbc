@@ -12,4 +12,6 @@ class StudentScore extends Model
     public function student(): BelongsTo { return $this->belongsTo(Student::class); }
     public function subject(): BelongsTo { return $this->belongsTo(Subject::class); }
     public function isIstimewa(): bool { return $this->score !== null && (float) $this->score >= 725.0; }
+    public function convertedScore(): ?float { return app(\App\Services\TkaGradingPolicy::class)->convert($this->score); }
+    public function convertedScoreLabel(): string { return app(\App\Services\TkaGradingPolicy::class)->format($this->score); }
 }

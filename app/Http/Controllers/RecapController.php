@@ -61,6 +61,21 @@ class RecapController extends Controller
 
         $this->assignCompetitionRanks($subjectAverages, fn ($subject) => number_format((float) $subject->average_score, 2, '.', ''));
 
+        $subjectLowestAverages = Subject::query()
+            ->select('subjects.id', 'subjects.name')
+            ->selectRaw('AVG(student_scores.score) AS average_score, COUNT(student_scores.score) AS score_count')
+            ->join('student_scores', 'subjects.id', '=', 'student_scores.subject_id')
+            ->join('students', 'student_scores.student_id', '=', 'students.id')
+            ->where('students.tka_year', $tkaYear)
+            ->whereNotNull('student_scores.score')
+            ->groupBy('subjects.id', 'subjects.name')
+            ->orderBy('average_score')
+            ->orderBy('subjects.name')
+            ->limit(5)
+            ->get();
+
+        $this->assignCompetitionRanks($subjectLowestAverages, fn ($subject) => number_format((float) $subject->average_score, 2, '.', ''));
+
         $requiredSubjects = Subject::whereIn('name', ['Bahasa Indonesia', 'Bahasa Inggris', 'Matematika'])->pluck('id', 'name');
         $topScores = [];
 
@@ -84,7 +99,7 @@ class RecapController extends Controller
             $this->assignCompetitionRanks($topScores[$subjectName], fn ($score) => number_format((float) $score->score, 2, '.', ''));
         }
 
-        return view('recap.index', compact('leaders', 'averages', 'subjectAverages', 'topScores', 'tkaYear', 'years'));
+        return view('recap.index', compact('leaders', 'averages', 'subjectAverages', 'subjectLowestAverages', 'topScores', 'tkaYear', 'years'));
     }
 
     private function assignCompetitionRanks(Collection $rows, callable $metric): void

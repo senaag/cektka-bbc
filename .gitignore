@@ -23,4 +23,6 @@ Homestead.yaml
 Thumbs.db
 /panduan/*.csv
 /panduan/*.pdf
+/panduan/*.xlsx
+/panduan/*.xls
 /storage/framework/

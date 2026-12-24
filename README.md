@@ -9,7 +9,7 @@ Dokumen acuan produk dan desain tersedia di [`panduan/prd.md`](panduan/prd.md) d
 ### Portal siswa
 - Beranda dengan form pencarian NISN 10 digit dan tanggal lahir.
 - Verifikasi dilakukan di server melalui `POST /hasil/cari`; identitas tidak dikirim melalui URL. Lookup mencakup data seluruh tahun TKA yang tersimpan; jika NISN memiliki beberapa tahun, hasil tahun terbaru yang ditampilkan.
-- Hasil pribadi menampilkan nilai per mata uji, predikat sumber, penanda Istimewa, dan tautan unduh PDF.
+- Hasil pribadi menampilkan nilai asli per mata uji, nilai konversi, predikat sumber, penanda Istimewa, dan tautan unduh PDF. Konversi memakai normalisasi linier skala TKA 200–800 untuk SMA/SMK: `25 + (nilai - 200) / 600 × 75`.
 - PDF individual berukuran A4 dibuat dari database dan hanya dapat diakses melalui session hasil yang terverifikasi.
 - Nilai kosong atau tanda `-` ditampilkan sebagai **Tidak tersedia**, bukan nol.
 
@@ -17,7 +17,7 @@ Dokumen acuan produk dan desain tersedia di [`panduan/prd.md`](panduan/prd.md) d
 - Tombol filter tahun TKA untuk melihat rekapitulasi tahun tertentu.
 - Sepuluh siswa dengan jumlah predikat Istimewa terbanyak.
 - Sepuluh siswa dengan rata-rata nilai tertinggi.
-- Lima mata pelajaran dengan rata-rata tertinggi.
+- Lima mata pelajaran dengan rata-rata tertinggi dan lima mata pelajaran dengan rata-rata terendah.
 - Lima nilai tertinggi untuk masing-masing mata uji wajib: Bahasa Indonesia, Bahasa Inggris, dan Matematika.
 - Peringkat seri menggunakan *competition rank*.
 - Tidak menampilkan NISN, tanggal lahir, tempat lahir, atau nomor peserta.
