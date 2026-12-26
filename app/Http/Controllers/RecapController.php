@@ -25,11 +25,24 @@ class RecapController extends Controller
             ? (int) $requestedYear
             : $configuredYear;
 
+        $programs = Student::query()
+            ->where('tka_year', $tkaYear)
+            ->whereNotNull('program_studi')
+            ->where('program_studi', '!=', '')
+            ->distinct()
+            ->orderBy('program_studi')
+            ->pluck('program_studi');
+        $selectedProgram = trim((string) $request->query('program_studi', ''));
+        if (! $programs->contains($selectedProgram)) {
+            $selectedProgram = '';
+        }
+
         $leaders = Student::query()->select('students.id', 'students.name')
             ->selectRaw('SUM(CASE WHEN student_scores.score >= 725 THEN 1 ELSE 0 END) AS special_count')
             ->selectRaw('AVG(CASE WHEN student_scores.score >= 725 THEN student_scores.score END) AS special_average')
             ->join('student_scores', 'students.id', '=', 'student_scores.student_id')
             ->where('students.tka_year', $tkaYear)
+            ->when($selectedProgram !== '', fn ($query) => $query->where('students.program_studi', $selectedProgram))
             ->groupBy('students.id', 'students.name')
             ->havingRaw('SUM(CASE WHEN student_scores.score >= 725 THEN 1 ELSE 0 END) > 0')
             ->orderByDesc('special_count')->orderByDesc('special_average')->orderBy('students.name')->limit(10)
@@ -40,6 +53,7 @@ class RecapController extends Controller
             ->selectRaw('AVG(student_scores.score) AS score_average, COUNT(student_scores.score) AS score_count')
             ->join('student_scores', 'students.id', '=', 'student_scores.student_id')
             ->where('students.tka_year', $tkaYear)
+            ->when($selectedProgram !== '', fn ($query) => $query->where('students.program_studi', $selectedProgram))
             ->groupBy('students.id', 'students.name')
             ->havingRaw('COUNT(student_scores.score) > 0')->orderByDesc('score_average')->orderBy('students.name')->limit(10)->get();
 
@@ -52,6 +66,7 @@ class RecapController extends Controller
             ->join('student_scores', 'subjects.id', '=', 'student_scores.subject_id')
             ->join('students', 'student_scores.student_id', '=', 'students.id')
             ->where('students.tka_year', $tkaYear)
+            ->when($selectedProgram !== '', fn ($query) => $query->where('students.program_studi', $selectedProgram))
             ->whereNotNull('student_scores.score')
             ->groupBy('subjects.id', 'subjects.name')
             ->orderByDesc('average_score')
@@ -67,6 +82,7 @@ class RecapController extends Controller
             ->join('student_scores', 'subjects.id', '=', 'student_scores.subject_id')
             ->join('students', 'student_scores.student_id', '=', 'students.id')
             ->where('students.tka_year', $tkaYear)
+            ->when($selectedProgram !== '', fn ($query) => $query->where('students.program_studi', $selectedProgram))
             ->whereNotNull('student_scores.score')
             ->groupBy('subjects.id', 'subjects.name')
             ->orderBy('average_score')
@@ -89,6 +105,7 @@ class RecapController extends Controller
                 ->select('student_scores.score', 'students.name')
                 ->join('students', 'students.id', '=', 'student_scores.student_id')
                 ->where('students.tka_year', $tkaYear)
+                ->when($selectedProgram !== '', fn ($query) => $query->where('students.program_studi', $selectedProgram))
                 ->where('student_scores.subject_id', $requiredSubjects[$subjectName])
                 ->whereNotNull('student_scores.score')
                 ->orderByDesc('student_scores.score')
@@ -99,7 +116,7 @@ class RecapController extends Controller
             $this->assignCompetitionRanks($topScores[$subjectName], fn ($score) => number_format((float) $score->score, 2, '.', ''));
         }
 
-        return view('recap.index', compact('leaders', 'averages', 'subjectAverages', 'subjectLowestAverages', 'topScores', 'tkaYear', 'years'));
+        return view('recap.index', compact('leaders', 'averages', 'subjectAverages', 'subjectLowestAverages', 'topScores', 'tkaYear', 'years', 'programs', 'selectedProgram'));
     }
 
     private function assignCompetitionRanks(Collection $rows, callable $metric): void

@@ -149,6 +149,30 @@ class TkaPortalTest extends TestCase
             ->assertSessionHas('verified_student_id', $new->id);
     }
 
+    public function test_recap_can_filter_by_program_studi(): void
+    {
+        $rpl = Student::create(['tka_year' => 2026, 'nisn' => '0011223395', 'name' => 'RPL Student', 'birth_date' => '2008-01-02', 'program_studi' => 'Rekayasa Perangkat Lunak']);
+        $retail = Student::create(['tka_year' => 2026, 'nisn' => '0011223396', 'name' => 'Bisnis Student', 'birth_date' => '2008-01-02', 'program_studi' => 'Bisnis Retail']);
+        $subject = Subject::create(['name' => 'Matematika', 'is_required' => true]);
+        StudentScore::create(['student_id' => $rpl->id, 'subject_id' => $subject->id, 'score' => '800.00', 'source_category' => 'Istimewa', 'is_required' => true, 'source_order' => 1]);
+        StudentScore::create(['student_id' => $retail->id, 'subject_id' => $subject->id, 'score' => '500.00', 'source_category' => 'Memadai', 'is_required' => true, 'source_order' => 1]);
+        config(['school.tka_year' => 2026]);
+
+        $all = $this->withoutVite()->get('/rekapitulasi?tka_year=2026')->assertOk();
+        $this->assertContains('RPL Student', $all->viewData('averages')->pluck('name')->all());
+        $this->assertContains('Bisnis Student', $all->viewData('averages')->pluck('name')->all());
+
+        $filtered = $this->withoutVite()->get('/rekapitulasi?tka_year=2026&program_studi=Rekayasa+Perangkat+Lunak')->assertOk();
+        $filtered->assertSee('Filter program keahlian')
+            ->assertSee('Menampilkan jurusan: Rekayasa Perangkat Lunak')
+            ->assertSee('RPL Student')
+            ->assertDontSee('Bisnis Student');
+        $this->assertGreaterThanOrEqual(7, substr_count($filtered->getContent(), 'Jurusan: Rekayasa Perangkat Lunak'));
+        $this->assertSame(['RPL Student'], $filtered->viewData('leaders')->pluck('name')->all());
+        $this->assertSame(['RPL Student'], $filtered->viewData('averages')->pluck('name')->all());
+        $this->assertSame(['RPL Student'], $filtered->viewData('topScores')['Matematika']->pluck('name')->all());
+    }
+
     public function test_recap_can_filter_by_tka_year_and_isolates_data(): void
     {
         $old = Student::create(['tka_year' => 2026, 'nisn' => '0011223390', 'name' => 'Old Recap Student', 'birth_date' => '2008-01-02']);

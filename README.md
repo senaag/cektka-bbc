@@ -14,7 +14,7 @@ Dokumen acuan produk dan desain tersedia di [`panduan/prd.md`](panduan/prd.md) d
 - Nilai kosong atau tanda `-` ditampilkan sebagai **Tidak tersedia**, bukan nol.
 
 ### Rekapitulasi publik (`/rekapitulasi`)
-- Tombol filter tahun TKA untuk melihat rekapitulasi tahun tertentu.
+- Tombol filter tahun TKA dan filter program keahlian/jurusan untuk melihat rekapitulasi tahun dan jurusan tertentu.
 - Sepuluh siswa dengan jumlah predikat Istimewa terbanyak.
 - Sepuluh siswa dengan rata-rata nilai tertinggi.
 - Lima mata pelajaran dengan rata-rata tertinggi dan lima mata pelajaran dengan rata-rata terendah.
