@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Student;
 use App\Models\StudentScore;
+use App\Services\StudentBiodataImportException;
+use App\Services\StudentBiodataImportService;
 use App\Services\TkaCsvImportException;
 use App\Services\TkaCsvImportService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -33,7 +35,8 @@ class AdminDashboardController extends Controller
         if ($term !== '') {
             $query->where(fn ($builder) => $builder->where('name', 'like', '%'.$term.'%')
                 ->orWhere('nisn', 'like', '%'.$term.'%')
-                ->orWhere('participant_number', 'like', '%'.$term.'%'));
+                ->orWhere('participant_number', 'like', '%'.$term.'%')
+                ->orWhere('nomor_induk', 'like', '%'.$term.'%'));
         }
 
         return view('admin.dashboard', [
@@ -81,6 +84,34 @@ class AdminDashboardController extends Controller
         return response($importer->templateCsv(), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="contoh-format-import-tka.csv"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function importBiodata(Request $request, StudentBiodataImportService $importer): RedirectResponse
+    {
+        $request->validate([
+            'biodata_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+        ]);
+        $tkaYear = (int) config('school.tka_year', 2026);
+        $file = $request->file('biodata_file');
+
+        try {
+            $result = $importer->import($file->getRealPath(), $tkaYear, 0, 'admin:'.(config('school.admin_email') ?: 'admin'), $file->getClientOriginalName());
+            $request->session()->flash('biodata_result', $result);
+        } catch (StudentBiodataImportException $exception) {
+            $request->session()->flash('biodata_errors', array_slice($exception->errors, 0, 50));
+            $request->session()->flash('biodata_error_count', count($exception->errors));
+        }
+
+        return redirect()->route('admin.dashboard', $request->only('q', 'page', 'tka_year'));
+    }
+
+    public function downloadBiodataTemplate(StudentBiodataImportService $importer): \Illuminate\Http\Response
+    {
+        return response($importer->templateCsv(), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="contoh-format-import-biodata.csv"',
             'Cache-Control' => 'private, no-store',
         ]);
     }
@@ -211,7 +242,7 @@ class AdminDashboardController extends Controller
             $query->whereIn('id', $validated['ids']);
         } elseif (($validated['q'] ?? '') !== '') {
             $term = trim($validated['q']);
-            $query->where(fn ($builder) => $builder->where('name', 'like', '%'.$term.'%')->orWhere('nisn', 'like', '%'.$term.'%')->orWhere('participant_number', 'like', '%'.$term.'%'));
+            $query->where(fn ($builder) => $builder->where('name', 'like', '%'.$term.'%')->orWhere('nisn', 'like', '%'.$term.'%')->orWhere('participant_number', 'like', '%'.$term.'%')->orWhere('nomor_induk', 'like', '%'.$term.'%'));
         } elseif (! ($validated['all'] ?? false)) {
             return [null, redirect()->route('admin.dashboard', array_filter(['q' => $request->query('q'), 'tka_year' => $year]))
                 ->withErrors(['export' => 'Pilih minimal satu siswa terlebih dahulu.']), $year];

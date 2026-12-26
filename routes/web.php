@@ -22,6 +22,8 @@ Route::middleware('admin.auth')->prefix('admin')->name('admin.')->group(function
     Route::post('/pdf', [AdminDashboardController::class, 'upload'])->name('pdf.upload');
     Route::post('/import/csv', [AdminDashboardController::class, 'importCsv'])->middleware('admin.data.modify')->name('import.csv');
     Route::get('/import/template', [AdminDashboardController::class, 'downloadCsvTemplate'])->middleware('admin.data.modify')->name('import.template');
+    Route::post('/import/biodata', [AdminDashboardController::class, 'importBiodata'])->middleware('admin.data.modify')->name('import.biodata');
+    Route::get('/import/biodata/template', [AdminDashboardController::class, 'downloadBiodataTemplate'])->middleware('admin.data.modify')->name('import.biodata.template');
     Route::get('/export', [AdminDashboardController::class, 'export'])->name('export');
     Route::get('/export/pdf', [AdminDashboardController::class, 'exportPdf'])->name('export.pdf');
     Route::delete('/data/active-year', [AdminDashboardController::class, 'deleteActiveYearData'])->middleware('admin.data.modify')->name('data.delete');

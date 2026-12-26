@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Student;
 use App\Models\StudentScore;
 use App\Models\Subject;
+use App\Services\StudentBiodataImportService;
 use App\Services\TkaCsvImportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -27,6 +28,31 @@ class AdminPortalTest extends TestCase
         $this->post('/admin/login', ['email' => 'admin@example.test', 'password' => 'demo-secret'])
             ->assertRedirect('/admin')->assertSessionHas('is_admin', true);
         $this->get('/admin')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('Panel pengelolaan');
+    }
+
+    public function test_logged_in_admin_keeps_dashboard_access_from_public_pages_and_login_redirects(): void
+    {
+        $this->withoutVite()->get('/')
+            ->assertOk()
+            ->assertSee('Login admin')
+            ->assertDontSee('Dashboard admin');
+
+        $this->withSession(['is_admin' => true])->get('/admin/login')
+            ->assertRedirect(route('admin.dashboard'));
+
+        $this->withoutVite()->withSession(['is_admin' => true])->get('/')
+            ->assertOk()
+            ->assertSee('Dashboard admin')
+            ->assertDontSee('Login admin');
+
+        $this->withoutVite()->withSession(['is_admin' => true])->get('/rekapitulasi')
+            ->assertOk()
+            ->assertSee('Dashboard admin')
+            ->assertDontSee('Login admin');
+
+        $this->withSession(['is_admin' => true])->get('/admin')
+            ->assertOk()
+            ->assertSee('Logout admin');
     }
 
     public function test_admin_can_logout_and_empty_export_is_rejected_with_a_message(): void
@@ -283,27 +309,34 @@ class AdminPortalTest extends TestCase
         $this->assertDatabaseHas('student_scores', ['student_id' => $old->id]);
     }
 
-    public function test_admin_csv_import_rejects_existing_nisn_in_active_year_and_rolls_back_whole_file(): void
+    public function test_csv_import_updates_existing_biodata_student_without_removing_biodata_fields(): void
     {
         config(['school.tka_year' => 2027]);
-        $existing = Student::create(['tka_year' => 2027, 'nisn' => '0011223411', 'participant_number' => 'P-2027-1', 'name' => 'Existing Student', 'birth_date' => '2008-01-02']);
+        $existing = Student::create([
+            'tka_year' => 2027, 'nisn' => '0011223411', 'name' => 'Biodata Student', 'birth_date' => '2008-01-02',
+            'gender' => 'Laki-laki', 'program_studi' => 'Bisnis Retail', 'parent_name' => 'Parent Name',
+            'nomor_induk' => 'NI-2027-1', 'keikutsertaan' => 'Ya', 'pilihan_1_mapel' => 'Ekonomi', 'pilihan_2_mapel' => 'Sejarah',
+        ]);
         $header = implode(',', TkaCsvImportService::HEADERS);
         $row = fn (int $no, string $participant, string $nisn, string $name): string => "{$no},{$participant},{$nisn},{$name},Bandung,2008-01-02,600.00,Memadai,650.00,Baik,575.00,Memadai,Ekonomi,625.00,Baik,Sejarah,550.00,Memadai,";
         $csv = implode(PHP_EOL, [
             $header,
-            $row(1, 'P-2027-2', '0011223420', 'New Student Should Roll Back'),
-            $row(2, 'P-2027-3', '0011223411', 'Existing NISN Reupload'),
+            $row(1, 'P-2027-3', '0011223411', 'Score Imported Name'),
         ]).PHP_EOL;
 
         $this->withSession(['is_admin' => true])
-            ->post(route('admin.import.csv'), ['csv_file' => UploadedFile::fake()->createWithContent('nisn-terdaftar.csv', $csv)])
-            ->assertSessionHas('import_errors');
+            ->post(route('admin.import.csv'), ['csv_file' => UploadedFile::fake()->createWithContent('update-nilai.csv', $csv)])
+            ->assertRedirect()
+            ->assertSessionHas('import_result');
 
-        $errors = implode(' | ', session('import_errors'));
-        $this->assertStringContainsString('NISN 0011223411 sudah terdaftar pada TKA 2027.', $errors);
-        $this->assertDatabaseCount('students', 1);
-        $this->assertDatabaseMissing('students', ['nisn' => '0011223420']);
-        $this->assertDatabaseHas('students', ['id' => $existing->id, 'name' => 'Existing Student', 'participant_number' => 'P-2027-1']);
+        $existing->refresh();
+        $this->assertSame('Score Imported Name', $existing->name);
+        $this->assertSame('P-2027-3', $existing->participant_number);
+        $this->assertSame('Laki-laki', $existing->gender);
+        $this->assertSame('Bisnis Retail', $existing->program_studi);
+        $this->assertSame('Parent Name', $existing->parent_name);
+        $this->assertSame('NI-2027-1', $existing->nomor_induk);
+        $this->assertSame(5, $existing->scores()->count());
     }
 
     public function test_admin_pdf_export_is_limited_to_fifty_students(): void
@@ -320,6 +353,62 @@ class AdminPortalTest extends TestCase
         $this->withSession(['is_admin' => true])->get('/admin/export/pdf?all=1&tka_year=2026')
             ->assertRedirect(route('admin.dashboard', ['tka_year' => 2026]))
             ->assertSessionHasErrors('export');
+    }
+
+    public function test_admin_can_import_biodata_csv_and_update_or_add_students(): void
+    {
+        config(['school.tka_year' => 2026]);
+        $existing = Student::create(['tka_year' => 2026, 'nisn' => '0011223701', 'name' => 'Existing Biodata', 'birth_date' => '2008-01-02']);
+        $subject = Subject::create(['name' => 'Matematika', 'is_required' => true]);
+        StudentScore::create(['student_id' => $existing->id, 'subject_id' => $subject->id, 'score' => '700.00', 'source_category' => 'Baik', 'is_required' => true, 'source_order' => 1]);
+
+        $csv = implode(PHP_EOL, [
+            implode(',', StudentBiodataImportService::HEADERS),
+            ',0011223701,Existing Biodata,Ya,Ekonomi,Sejarah,Desain Komunikasi Visual,Laki-laki,Bandung,02-01-2008,Orang Tua Lama,242510001,2026-09-25 19:26:44',
+            ',0011223702,New Biodata Student,Ya,Fisika,Kimia,Rekayasa Perangkat Lunak,Perempuan,Bandung,03-01-2008,Orang Tua Baru,242510002,2026-09-25 19:26:45',
+        ]).PHP_EOL;
+        $file = UploadedFile::fake()->createWithContent('biodata.csv', $csv);
+
+        $this->withSession(['is_admin' => true])->post(route('admin.import.biodata'), ['biodata_file' => $file, 'tka_year' => 2026])
+            ->assertRedirect(route('admin.dashboard', ['tka_year' => 2026]))
+            ->assertSessionHas('biodata_result');
+
+        $existing->refresh();
+        $this->assertSame('Laki-laki', $existing->gender);
+        $this->assertSame('Desain Komunikasi Visual', $existing->program_studi);
+        $this->assertSame('Orang Tua Lama', $existing->parent_name);
+        $this->assertSame('242510001', $existing->nomor_induk);
+        $this->assertSame(1, $existing->scores()->count());
+
+        $created = Student::where('nisn', '0011223702')->where('tka_year', 2026)->firstOrFail();
+        $this->assertSame('New Biodata Student', $created->name);
+        $this->assertSame('Perempuan', $created->gender);
+        $this->assertSame('Rekayasa Perangkat Lunak', $created->program_studi);
+        $this->assertSame(0, $created->scores()->count());
+    }
+
+    public function test_admin_biodata_import_rejects_duplicate_nisn_and_rolls_back(): void
+    {
+        $csv = implode(PHP_EOL, [
+            implode(',', StudentBiodataImportService::HEADERS),
+            ',0011223703,First Biodata,Ya,Ekonomi,Sejarah,Desain Komunikasi Visual,Laki-laki,Bandung,02-01-2008,Orang Tua,242510003,2026-09-25 19:26:44',
+            ',0011223703,Duplicate Biodata,Ya,Ekonomi,Sejarah,Bisnis Retail,Perempuan,Bandung,02-01-2008,Orang Tua,242510004,2026-09-25 19:26:44',
+        ]).PHP_EOL;
+        $file = UploadedFile::fake()->createWithContent('biodata-duplikat.csv', $csv);
+
+        $this->withSession(['is_admin' => true])->post(route('admin.import.biodata'), ['biodata_file' => $file])
+            ->assertSessionHas('biodata_errors');
+        $errors = implode(' | ', session('biodata_errors'));
+        $this->assertStringContainsString('NISN 0011223703 ganda pada baris 2, 3.', $errors);
+        $this->assertDatabaseMissing('students', ['nisn' => '0011223703']);
+    }
+
+    public function test_admin_can_download_biodata_csv_template(): void
+    {
+        $response = $this->withSession(['is_admin' => true])->get(route('admin.import.biodata.template'));
+        $response->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString('Cek,NISN,"Nama Peserta"', $response->getContent());
+        $this->assertStringContainsString('CONTOH - Nama Siswa', $response->getContent());
     }
 
     public function test_admin_csv_import_reports_invalid_file_errors(): void
@@ -347,6 +436,8 @@ class AdminPortalTest extends TestCase
 
         $this->withSession(['is_admin' => true])->post(route('admin.import.csv'), [])->assertForbidden();
         $this->withSession(['is_admin' => true])->get(route('admin.import.template'))->assertForbidden();
+        $this->withSession(['is_admin' => true])->post(route('admin.import.biodata'), [])->assertForbidden();
+        $this->withSession(['is_admin' => true])->get(route('admin.import.biodata.template'))->assertForbidden();
         $this->withSession(['is_admin' => true])->delete(route('admin.data.delete'), ['password' => 'demo-secret'])->assertForbidden();
         $this->assertDatabaseHas('students', ['id' => $student->id]);
     }

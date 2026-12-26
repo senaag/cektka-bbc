@@ -29,6 +29,7 @@ Dokumen acuan produk dan desain tersedia di [`panduan/prd.md`](panduan/prd.md) d
 - Halaman detail siswa menampilkan seluruh nilai dan predikat.
 - Ekspor CSV dan PDF untuk siswa terpilih, hasil pencarian, atau seluruh siswa. Format CSV ekspor sama dengan format impor (satu baris per siswa, 19 kolom DKHTKA) sehingga dapat diimpor kembali. Saat ekspor berjalan, halaman menampilkan overlay buram dengan indikator progres sampai berkas selesai diunduh. PDF menggunakan format portofolio/CV A4 portrait, satu siswa satu halaman, dengan identitas sekolah, kartu ringkasan capaian, nilai per mata uji, predikat, dan catatan sumber data. Tombol **Ekspor PDF semua** tidak disediakan; ekspor PDF dilakukan lewat hasil pencarian atau siswa terpilih, maksimal 50 siswa per berkas, dengan overlay progres dan pesan error yang jelas.
 - Impor CSV data siswa langsung dari panel admin untuk tahun `TKA_YEAR` aktif. Tersedia unduh contoh format CSV dan panel contoh pengisian kolom; data tahun lain tidak dihapus.
+- Impor CSV biodata siswa (format Dapodik: jenis kelamin, program studi/keahlian, nama orang tua, nomor induk, keikutsertaan, pilihan mapel, last update). Data dicocokkan berdasarkan NISN untuk tahun aktif: siswa baru ditambahkan, siswa yang sudah ada diperbarui tanpa mengubah nilai TKA. Tersedia contoh format CSV biodata.
 - Hapus seluruh data siswa dan nilai untuk tahun `TKA_YEAR` aktif saja. Tersedia peringatan permanen, konfirmasi browser, dan verifikasi kata sandi admin sebelum transaksi dijalankan; data tahun lain tetap aman.
 - Fitur impor CSV (termasuk unduh template) dan hapus data hanya tampil dan dapat diakses saat `MODIFY_DATA=true`; saat `false`, UI disembunyikan dan endpoint mengembalikan 403.
 - Unggah PDF DKHTKA ke storage privat sebagai staging. Berkas belum diparsing otomatis dan tidak mengubah data siswa.
@@ -141,7 +142,15 @@ Seluruh baris divalidasi lebih dahulu sebelum transaksi database dijalankan. Jik
 
 Nilai dan predikat sumber dipertahankan. Penanda **Istimewa** dihitung aplikasi untuk skor `>= 725.00`. Rata-rata adalah statistik hitungan aplikasi, bukan skor total resmi TKA.
 
-Saat impor, `TKA_YEAR` menentukan tahun data. Untuk menambah tahun baru, ubah `TKA_YEAR`, siapkan CSV tahun tersebut, lalu jalankan `tka:import-official-csv`. Data tahun sebelumnya tetap tersimpan dan dapat dibuka melalui filter tahun di panel admin. Impor menolak NISN atau nomor peserta yang sudah ada pada tahun aktif; seluruh file dibatalkan tanpa perubahan. Untuk memperbarui data tahun aktif, hapus data tahun aktif melalui panel admin lalu impor ulang. Record demo tahun aktif (`DEMO-0001`) bila ada juga dihapus. Data dummy dapat dibuat ulang dengan:
+Saat impor, `TKA_YEAR` menentukan tahun data. Untuk menambah tahun baru, ubah `TKA_YEAR`, siapkan CSV tahun tersebut, lalu jalankan `tka:import-official-csv`. Data tahun sebelumnya tetap tersimpan dan dapat dibuka melalui filter tahun di panel admin. Impor menolak NISN/nomor peserta yang ganda di dalam file dan nomor peserta yang sudah dipakai NISN lain pada tahun aktif; siswa dengan NISN yang sama pada tahun aktif akan diperbarui tanpa menghapus data biodata. Urutan impor nilai TKA atau biodata tidak memengaruhi data karena keduanya melakukan upsert berdasarkan NISN dan tahun. Record demo tahun aktif (`DEMO-0001`) bila ada juga dihapus. Data dummy dapat dibuat ulang dengan:
+
+Biodata siswa dari CSV Dapodik dapat diimpor dengan:
+
+```bash
+php artisan tka:import-biodata --expected=458
+```
+
+Command tersebut memperbarui identitas dan biodata siswa berdasarkan NISN pada tahun aktif, menambahkan siswa baru bila NISN belum ada, dan tidak mengubah nilai TKA. Kolom `students` yang ditambahkan: `gender`, `program_studi`, `parent_name`, `nomor_induk`, `keikutsertaan`, `pilihan_1_mapel`, `pilihan_2_mapel`, dan `biodata_updated_at`.
 
 ```bash
 php artisan tka:demo-seed
@@ -164,6 +173,8 @@ php artisan tka:demo-seed
 | `POST` | `/admin/pdf` | Unggah PDF ke staging privat |
 | `POST` | `/admin/import/csv` | Impor CSV siswa untuk tahun `TKA_YEAR` aktif |
 | `GET` | `/admin/import/template` | Unduh contoh format CSV impor |
+| `POST` | `/admin/import/biodata` | Impor/perbarui biodata siswa dari CSV Dapodik |
+| `GET` | `/admin/import/biodata/template` | Unduh contoh format CSV biodata |
 | `DELETE` | `/admin/data/active-year` | Hapus data tahun `TKA_YEAR` aktif dengan kata sandi admin |
 | `GET` | `/admin/export` | Ekspor CSV |
 | `GET` | `/admin/export/pdf` | Ekspor laporan PDF formal |

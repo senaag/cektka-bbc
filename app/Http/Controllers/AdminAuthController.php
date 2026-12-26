@@ -8,8 +8,12 @@ use Illuminate\View\View;
 
 class AdminAuthController extends Controller
 {
-    public function create(): View
+    public function create(Request $request): View|RedirectResponse
     {
+        if ((bool) $request->session()->get('is_admin', false)) {
+            return redirect()->route('admin.dashboard');
+        }
+
         return view('admin.login');
     }
 

@@ -141,14 +141,9 @@ class TkaCsvImportService
                     }
                 })
                 ->get(['id', 'nisn', 'participant_number']);
-            $byNisn = $existing->keyBy('nisn');
             $byParticipant = $existing->whereNotNull('participant_number')->keyBy('participant_number');
 
             foreach ($rows as $row) {
-                $existingNisn = $byNisn->get($row['nisn']);
-                if ($existingNisn) {
-                    $errors[] = "Baris {$row['__line']}: NISN {$row['nisn']} sudah terdaftar pada TKA {$tkaYear}.";
-                }
                 $existingParticipant = $byParticipant->get($row['nomor_peserta_tka']);
                 if ($existingParticipant && $existingParticipant->nisn !== $row['nisn']) {
                     $errors[] = "Baris {$row['__line']}: nomor peserta TKA {$row['nomor_peserta_tka']} sudah dipakai NISN {$existingParticipant->nisn} pada TKA {$tkaYear}.";
